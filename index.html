@@ -116,6 +116,15 @@ h2{margin:0;font-size:16px;font-weight:700}
 .track{height:32px;border-radius:9px;background:#1F1E24;position:relative;border:0;width:100%;padding:0;display:block}
 .track .fill{position:absolute;top:0;bottom:0;border-radius:9px;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:12px;font-weight:800;color:#1C1B20;white-space:nowrap;overflow:hidden}
 .track .fill span{font-weight:500}
+.track .blabel{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:15px;font-weight:800;color:var(--text);pointer-events:none}
+.track.empty{border:1px solid #6A3035;background:#2C2124}
+.flats .track{height:52px;border-radius:14px;background:var(--card)}
+.flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
+.axis{margin:0}
+#flatBody{min-height:70vh}
+#flatBody.slideL{animation:slL .22s ease}#flatBody.slideR{animation:slR .22s ease}
+@keyframes slL{from{opacity:.3;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes slR{from{opacity:.3;transform:translateX(-24px)}to{opacity:1;transform:none}}
 .nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--amber);border-radius:1px;pointer-events:none;z-index:2}
 /* list (více) */
 .list{background:var(--card);border-radius:18px;overflow:hidden}
@@ -169,8 +178,14 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.02';
+const VERSION = '1.03';
 const CHANGELOG = [
+  { v: '1.03', date: '1. 12. 2026', items: [
+    'Byty: každý byt jeden řádek – označení bytu a kdo slouží, osa od 6:00',
+    'Byty: swipe doleva/doprava i v prostoru bytů přepíná den',
+    'Odstraněna kontrola obsazenosti (štítek i tečky)',
+    'Testovací dnešek (Více) – zatím nastaven na 20. 11. 2026'
+  ]},
   { v: '1.02', date: '1. 12. 2026', items: [
     'Byty: vybraný den je vždy uprostřed pásu – swipem se mění den a karty bytů',
     'Pás dní jde plynule přes měsíce (půl roku zpět i dopředu)',
@@ -308,7 +323,11 @@ function load() {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Uložení selhalo – plné úložiště?'); } }
 
+// testovací „dnešek“ (RRRR-MM-DD); prázdné = skutečné datum. Výchozí 20. 11. 2026 kvůli testování.
+const TEST_KEY = 'smenyDD.testDate';
+const TEST_DATE = (() => { try { const v = localStorage.getItem(TEST_KEY); return v === null ? '2026-11-20' : v; } catch (e) { return ''; } })();
 const now = new Date();
+if (/^\d{4}-\d{2}-\d{2}$/.test(TEST_DATE)) { const [ty, tm, tdd] = TEST_DATE.split('-').map(Number); now.setFullYear(ty, tm - 1, tdd); }
 const UI = { tab: 'home', y: now.getFullYear(), m: now.getMonth(), view: null, flatDay: null };
 // když aktuální měsíc nemá data, ukaž poslední měsíc s daty
 (function pickMonth() {
@@ -469,7 +488,7 @@ function renderMonth() {
     </section>`;
 }
 
-const AX0 = 8, AX1 = 22;
+const AX0 = 6, AX1 = 22;
 // pás dní: plynule přes měsíce (6 měsíců zpět a 6 dopředu), vybraný je vždy den uprostřed
 function stripRange() {
   const a = new Date(now.getFullYear(), now.getMonth() - 6, 1), b = new Date(now.getFullYear(), now.getMonth() + 7, 0);
@@ -482,37 +501,31 @@ function renderFlats() {
   UI.flatDay = d;
   const items = stripRange().map(([yy, mm, dd]) => {
     const di = dowIdx(yy, mm, dd);
-    const miss = hasData(ymKey(yy, mm)) && flatsFor(yy, mm, dd).missing.length > 0;
     const cls = [isHoliday(yy, mm, dd) ? 'hol' : di >= 5 ? 'we' : '', yy === y && mm === m && dd === d ? 'sel' : '', isToday(yy, mm, dd) ? 'tod' : ''].join(' ');
     const sep = dd === 1 ? `<span class="msep">${MONTHS[mm]}</span>` : '';
-    return `${sep}<button class="dbtn ${cls}" data-act="fday" data-date="${yy}-${mm}-${dd}"><small>${DOW[di]}</small><b>${dd}</b>${miss ? '<span class="dot"></span>' : ''}</button>`;
+    return `${sep}<button class="dbtn ${cls}" data-act="fday" data-date="${yy}-${mm}-${dd}"><small>${DOW[di]}</small><b>${dd}</b></button>`;
   }).join('');
   return `<div class="daystrip sticky" id="strip">${items}</div><div id="flatBody">${flatBody(y, m, d)}</div>`;
 }
 function flatBody(y, m, d) {
   const F = flatsFor(y, m, d);
   const has = hasData(ymKey(y, m));
-  const status = !has ? '' : F.missing.length
-    ? `<span class="chip" style="background:var(--red);color:#1C1B20">Neobsazeno: ${F.missing.map(b => 'Byt ' + b).join(', ')}</span>`
-    : `<span class="chip" style="background:var(--green);color:#1C1B20">Všech 5 bytů obsazeno</span>`;
   const pos = h => ((Math.max(AX0, Math.min(AX1, h)) - AX0) / (AX1 - AX0) * 100);
-  const bar = (it) => {
-    const t = parseTime(it.e.time) || [AX0, AX0 + (num(it.e.pvvc) || 8)];
+  const row = (it, label) => {
+    const t = parseTime(it.e.time) || [9, 9 + (num(it.e.pvvc) || 8)];
     const col = it.p.byt ? 'var(--blue)' : 'var(--teal)';
-    return `<button class="track" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(it.p.name)}"><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${esc(it.p.name)}<span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span></button>`;
+    return `<button class="track" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(label)} – ${esc(it.p.name)}"><span class="blabel">${esc(label)}</span><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${esc(it.p.name)}<span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span></button>`;
   };
-  const cards = [1, 2, 3, 4, 5].map(b => {
-    const staff = S.staff.filter(p => p.byt === b).map(p => p.name).join(', ');
-    const items = F.byFlat[b];
-    return `<div class="flat ${items.length ? '' : 'missing'}"><div class="fh"><b>Byt ${b}</b><span>${esc(staff)}</span></div>
-      ${items.length ? items.map(bar).join('') : '<div class="small" style="color:#FF9A9A;padding:6px 0">Nikdo ve službě</div>'}</div>`;
-  }).join('') + (F.unassigned.length ? `<div class="flat"><div class="fh"><b>Bez bytu</b><span>střídající bez přiřazení</span></div>${F.unassigned.map(bar).join('')}</div>` : '');
+  const rows = [1, 2, 3, 4, 5].map(b => F.byFlat[b].length
+      ? F.byFlat[b].map((it, i) => row(it, i ? '' : `Byt ${b}`)).join('')
+      : `<div class="track empty"><span class="blabel">Byt ${b}</span><span class="small" style="position:absolute;left:30%;top:50%;transform:translateY(-50%);color:#FF9A9A">nikdo ve službě</span></div>`).join('')
+    + F.unassigned.map(it => row(it, 'Bez bytu')).join('');
   const isT = isToday(y, m, d), h = now.getHours() + now.getMinutes() / 60;
-  const nowLine = isT && h >= AX0 && h <= AX1 ? `<div class="nowline" style="left:calc(12px + (100% - 24px) * ${(pos(h) / 100).toFixed(4)})"></div>` : '';
-  const ticks = [8, 11, 14, 17, 20].map(t => `<span style="left:${pos(t)}%">${t}</span>`).join('');
+  const nowLine = isT && h >= AX0 && h <= AX1 ? `<div class="nowline" style="left:${pos(h).toFixed(2)}%"></div>` : '';
+  const ticks = [6, 9, 12, 15, 18, 21].map(t => `<span style="left:${pos(t)}%">${t}</span>`).join('');
   const dl = DOW_LONG[dowIdx(y, m, d)];
-  return `<div class="row" style="justify-content:space-between;margin:10px 2px 8px;flex-wrap:wrap"><h2>${dl[0].toUpperCase() + dl.slice(1)} ${d}. ${MONTHS_GEN[m]} ${y !== now.getFullYear() ? y : ''}${isHoliday(y, m, d) ? ' · svátek' : ''}</h2>${status}</div>
-    ${has ? `<div class="axis">${ticks}</div><div class="flats">${cards}${nowLine}</div>` : emptyMonth()}`;
+  return `<h2 style="margin:12px 2px 10px">${dl[0].toUpperCase() + dl.slice(1)} ${d}. ${MONTHS_GEN[m]} ${y !== now.getFullYear() ? y : ''}${isHoliday(y, m, d) ? ' · svátek' : ''}</h2>
+    ${has ? `<div class="axis">${ticks}</div><div class="flats">${rows}${nowLine}</div>` : emptyMonth()}`;
 }
 // napojení pásu: vycentrování vybraného dne a výběr podle středu při swipu
 function mountStrip(smooth) {
@@ -524,6 +537,15 @@ function mountStrip(smooth) {
   const sel = st.querySelector('.dbtn.sel') || btns[0];
   st.scrollTo({ left: sel.offsetLeft + sel.offsetWidth / 2 - half, behavior: smooth ? 'smooth' : 'instant' });
   let cur = btns.indexOf(sel), raf = 0;
+  const body = $('#flatBody'); let sx = 0, sy = 0;
+  body.ontouchstart = e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; };
+  body.ontouchend = e => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const nb = btns[Math.max(0, Math.min(btns.length - 1, cur + (dx < 0 ? 1 : -1)))];
+    body.classList.remove('slideL', 'slideR'); void body.offsetWidth; body.classList.add(dx < 0 ? 'slideL' : 'slideR');
+    st.scrollTo({ left: nb.offsetLeft + nb.offsetWidth / 2 - half, behavior: 'smooth' });
+  };
   st.onscroll = () => {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
@@ -568,11 +590,12 @@ function renderMore() {
       <button class="li" data-act="people"><span class="grow">Lidé a byty<div class="sub">${S.staff.length} vychovatelů · přiřazení k bytům, fond</div></span><span class="muted">›</span></button>
       <button class="li" data-act="exportJson"><span class="grow">Uložit zálohu<div class="sub">Stáhne soubor .json se vším</div></span><span class="muted">›</span></button>
       <button class="li" data-act="importJson"><span class="grow">Obnovit ze zálohy</span><span class="muted">›</span></button>
+      <button class="li" data-act="testDate"><span class="grow">Testovací dnešek<div class="sub">${TEST_DATE ? 'Zapnuto: ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : 'Vypnuto – skutečné datum'}</div></span><span class="muted">›</span></button>
       <button class="li" data-act="reset"><span class="grow" style="color:#FF9A9A">Smazat vše a začít znovu</span></button>
     </div>
     <div class="label">Novinky</div>
     <div class="card cl">${CHANGELOG.map(c => `<h4>Verze ${c.v} · ${c.date}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</div>
-    <div class="ver">Směny DD · verze ${VERSION} · data jen v tomto zařízení</div>`;
+    <div class="ver">Směny DD · verze ${VERSION} · data jen v tomto zařízení${TEST_DATE ? ' · TEST dnešek ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : ''}</div>`;
 }
 
 /* ---------- spodní panely ---------- */
@@ -841,6 +864,12 @@ document.addEventListener('click', ev => {
     case 'exportJson': exportJson(); break;
     case 'importJson': $('#fileJson').click(); break;
     case 'reset': if (confirm('Opravdu smazat všechna data v tomto zařízení?')) { localStorage.removeItem(KEY); S = load(); S.me = null; save(); UI.tab = 'home'; render(); } break;
+    case 'testDate': {
+      const v = prompt('Testovací dnešek ve tvaru RRRR-MM-DD (prázdné = skutečné datum):', TEST_DATE);
+      if (v === null) break;
+      if (v.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) { toast('Špatný formát data'); break; }
+      localStorage.setItem(TEST_KEY, v.trim()); location.reload(); break;
+    }
     case 'close': closeSheet(); break;
   }
 });
