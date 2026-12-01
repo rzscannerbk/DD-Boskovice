@@ -100,6 +100,9 @@ h2{margin:0;font-size:16px;font-weight:700}
 .dbtn.we{background:var(--wkend);color:var(--wkendTxt)}
 .dbtn.hol{background:var(--holiday);color:var(--holidayTxt)}
 .dbtn.sel{background:var(--amber);color:#1C1B20}
+.daystrip.sticky{position:sticky;top:0;z-index:5;background:var(--bg);margin:calc(-8px - var(--safe-top)) -16px 0;padding:calc(var(--safe-top) + 10px) 16px 8px}
+.dbtn.mon{width:54px;background:transparent;border:1px dashed var(--line);color:var(--muted)}
+.dbtn.mon b{font-size:13px}
 .dbtn .dot{width:5px;height:5px;border-radius:3px;background:var(--red)}
 .axis{position:relative;height:14px;font-size:10px;color:var(--muted);margin:0 12px}
 .axis span{position:absolute;transform:translateX(-1px)}
@@ -165,8 +168,13 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.00';
+const VERSION = '1.01';
 const CHANGELOG = [
+  { v: '1.01', date: '1. 12. 2026', items: [
+    'Byty: nahoře zůstal jen pás dní (přilepený při posouvání)',
+    'Klepnutím na záložku Byty se vrátíš na dnešek',
+    'Přepnutí měsíce tlačítky na začátku a konci pásu dní'
+  ]},
   { v: '1.00', date: '1. 12. 2026', items: [
     'První verze: Moje směny, Měsíc s výkazem, Byty (kdo kde slouží), Více',
     '5 bytů se stálými vychovateli + střídající se vychovatelé',
@@ -485,10 +493,8 @@ function renderFlats() {
   const nowLine = isT && h >= AX0 && h <= AX1 ? `<div class="nowline" style="left:calc(12px + (100% - 24px) * ${(pos(h) / 100).toFixed(4)})"></div>` : '';
   const off = F.off.map(o => `${esc(o.p.name)}${o.lbl ? ` <span style="color:${o.c}">${esc(o.lbl)}</span>` : ''}`).join(' · ');
   const ticks = [8, 11, 14, 17, 20].map(t => `<span style="left:${pos(t)}%">${t}</span>`).join('');
-  return `<header class="top"><div><div class="eyebrow">Dětský domov · 5 bytů</div><h1>Kdo slouží</h1></div>
-    <div class="row"><button class="iconbtn" data-act="mprev" aria-label="Předchozí měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="iconbtn" data-act="mnext" aria-label="Další měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></header>
-    ${monthBanner()}
-    <div class="daystrip">${strip}</div>
+  const pm = MONTHS[(m + 11) % 12], nm = MONTHS[(m + 1) % 12];
+  return `<div class="daystrip sticky"><button class="dbtn mon" data-act="mprev" aria-label="Předchozí měsíc"><small>‹</small><b>${pm.slice(0, 3)}</b></button>${strip}<button class="dbtn mon" data-act="mnext" aria-label="Další měsíc"><small>›</small><b>${nm.slice(0, 3)}</b></button></div>
     <div class="row" style="justify-content:space-between;margin:10px 2px 8px;flex-wrap:wrap"><h2>${DOW_LONG[dowIdx(y, m, d)][0].toUpperCase() + DOW_LONG[dowIdx(y, m, d)].slice(1)} ${d}. ${MONTHS_GEN[m]}${isHoliday(y, m, d) ? ' · svátek' : ''}</h2>${status}</div>
     ${hasData(ymKey(y, m)) ? `
     <div class="legend" style="margin:0 2px 8px"><span><i style="background:var(--blue)"></i>stálý vychovatel</span><span><i style="background:var(--teal)"></i>střídá</span>${isT ? '<span><i style="background:var(--amber);width:2px"></i>teď</span>' : ''}</div>
@@ -768,7 +774,11 @@ async function importJson(file) {
 /* ---------- události ---------- */
 document.addEventListener('click', ev => {
   const tab = ev.target.closest('nav.tabs button');
-  if (tab) { UI.tab = tab.dataset.tab; UI.view = null; render(); window.scrollTo(0, 0); return; }
+  if (tab) {
+    UI.tab = tab.dataset.tab; UI.view = null;
+    if (UI.tab === 'flats') { UI.y = now.getFullYear(); UI.m = now.getMonth(); UI.flatDay = null; } // Byty = zpět na dnešek
+    render(); window.scrollTo(0, 0); return;
+  }
   const el = ev.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
   if (a === 'closeScrim') { if (ev.target === el) closeSheet(); return; }
