@@ -129,6 +129,7 @@ h2{margin:0;font-size:16px;font-weight:700}
 .track .fill .l2{font-size:11px;font-weight:700;opacity:.85}
 .track .fill span{position:relative;z-index:1}
 .track .fill .done{position:absolute;left:0;top:0;bottom:0;background:rgba(20,19,23,.32);pointer-events:none}
+.bytc{color:var(--bc);font-weight:700}
 .flats .track.odd{background:#34333B}
 .evmark{position:absolute;top:3px;width:9px;height:9px;border-radius:5px;transform:translateX(-50%);z-index:3;box-shadow:0 0 0 2px var(--bg)}
 .evcard{display:flex;align-items:center;gap:12px;background:var(--card);border:0;border-radius:16px;padding:10px 12px;width:100%;text-align:left;min-height:58px}
@@ -275,8 +276,11 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.04';
+const VERSION = '2.05';
 const CHANGELOG = [
+  { v: '2.05', date: '1. 12. 2026', items: [
+    'Byty jsou barevně odlišené: 1 oranžová, 2 zelená, 3 modrá, 4 žlutá, 5 červená'
+  ]},
   { v: '2.04', date: '1. 12. 2026', items: [
     'Akce všech bytů jsou vidět v měsíčním kalendáři i v detailu dne bez ohledu na autora a doprovod'
   ]},
@@ -522,7 +526,7 @@ function evCard(ev, showDate) {
   const [y, m, d] = ev.date.split('-').map(Number);
   return `<button class="evcard" data-act="openEvent" data-ev="${ev.id}">
     <span class="evic" style="background:${T.c}">${evIcon(ev.type)}</span>
-    <span class="grow"><b>${T.l} · ${esc(ev.child)}</b><span class="sub">${showDate ? `${DOW[dowIdx(y, m - 1, d)]} ${d}. ${m}. · ` : ''}${ev.time} · Byt ${ev.byt}${ev.place ? ' · ' + esc(ev.place) : ''}</span></span>
+    <span class="grow"><b>${T.l} · ${esc(ev.child)}</b><span class="sub">${showDate ? `${DOW[dowIdx(y, m - 1, d)]} ${d}. ${m}. · ` : ''}${ev.time} · ${bytHi('Byt ' + ev.byt)}${ev.place ? ' · ' + esc(ev.place) : ''}</span></span>
     <span class="evwith">${ev.status === 'open' ? '<span class="chip" style="background:color-mix(in srgb, var(--amber) 20%, transparent);color:var(--amber)">Hledá doprovod</span>' : esc_ ? `<small>doprovod</small>${esc(esc_)}` : '<small style="color:#FF9A9A">bez doprovodu</small>'}</span></button>`;
 }
 function evChips(list) { return list.map(ev => `<span class="evchip" style="--c:${(EVT[ev.type] || EVT.jine).c}">${evIcon(ev.type, 13)}${ev.time} ${(EVT[ev.type] || EVT.jine).l} · ${esc(ev.child)}</span>`).join(''); }
@@ -1006,7 +1010,7 @@ function peopleList(act) {
   const groups = [1, 2, 3, 4, 5].map(b => ({ t: `Byt ${b}`, p: S.staff.filter(p => p.byt === b) }));
   groups.push({ t: 'Střídající se', p: S.staff.filter(p => !p.byt) });
   return groups.filter(g => g.p.length).map(g => `<div class="label">${g.t}</div><div class="list">${
-    g.p.map(p => `<button class="li" data-act="${act}" data-id="${p.id}"><span class="avatar" style="width:36px;height:36px;font-size:13px;background:${p.byt ? 'var(--blue)' : 'var(--teal)'}">${esc(initials(p.name))}</span><span class="grow">${esc(p.name)}</span><span class="muted small">${p.fond} h</span></button>`).join('')
+    g.p.map(p => `<button class="li" data-act="${act}" data-id="${p.id}"><span class="avatar" style="width:36px;height:36px;font-size:13px;background:${bytCol(p.byt)}">${esc(initials(p.name))}</span><span class="grow">${esc(p.name)}</span><span class="muted small">${p.fond} h</span></button>`).join('')
   }</div>`).join('');
 }
 
@@ -1016,6 +1020,10 @@ function monthBanner() {
 }
 
 function shiftTitle(e) { const t = fmtTime(e.time); if (t) return t; if (isShift(e)) return e.note || `${fmtH(num(e.pvvc))} h přímá`; const k = kindOf(e); return k === 'S' ? 'Související práce' : k === 'N' ? 'Náhrada' : (e.note === 'x' ? '×' : (e.note || '')); }
+const BYTC = { 1: '#FF9F43', 2: '#5FD38D', 3: '#5B9BFF', 4: '#F7D046', 5: '#FF6B6B' };
+const bytCol = b => BYTC[b] || 'var(--teal)';
+// zvýrazní „Byt N“ v (už escapovaném) textu barvou bytu
+const bytHi = h => String(h).replace(/Byt ([1-5])\b/g, (x, n) => `<span class="bytc" style="--bc:${BYTC[n]}">${x}</span>`);
 function shiftSub(e, p) {
   const k = kindOf(e); const parts = [];
   if (isShift(e)) { parts.push(KIND[k].label); const b = e.byt || p?.byt; if (b) parts.push(`Byt ${b}`); }
@@ -1045,9 +1053,9 @@ function renderHome() {
     const b = bytOf(p.id, ty, tm, td), L = b ? eventsOn(ty, tm, td, b) : [];
     hero = `<section class="hero" data-act="edit" data-id="${p.id}" data-d="${td}" data-ym="${ty}-${tm}">
       <div class="when"><span>Dnes · ${DOW_LONG[dowIdx(ty, tm, td)]} ${td}. ${tm + 1}.</span>${running ? '<span class="chip" style="background:var(--amber);color:#1C1B20">TEĎ</span>' : ''}</div>
-      <div class="big">${esc(shiftTitle(e))}</div><div class="sub">${esc(shiftSub(e, p))}</div>${swapTag(swapOf(p.id, ty, tm, td))}
+      <div class="big">${esc(shiftTitle(e))}</div><div class="sub">${bytHi(esc(shiftSub(e, p)))}</div>${swapTag(swapOf(p.id, ty, tm, td))}
       ${tt ? `<div class="prog"><div style="width:${pct}%"></div></div>` : ''}
-      <div class="foot"><span>${b ? 'Byt ' + b : 'Bez bytu'}</span><span>${left}</span></div>
+      <div class="foot"><span>${b ? bytHi('Byt ' + b) : 'Bez bytu'}</span><span>${left}</span></div>
       ${L.length ? `<div class="heroev"><div class="small" style="color:var(--amber);font-weight:700;margin-bottom:6px">DNES NA BYTĚ ${b}</div>${evChips(L)}</div>` : ''}</section>`;
   } else {
     hero = `<section class="hero" style="background:var(--card);border-color:var(--line)">
@@ -1062,10 +1070,10 @@ function renderHome() {
     return `${sep}<button class="srow ${ps ? 'past' : ''} ${!ps && idx === past.length ? 'firstup' : ''}" data-act="edit" data-id="${p.id}" data-d="${d}" data-ym="${y}-${m}">
       <span class="d"><small style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}">${DOW[di]}</small><b>${d}</b></span>
       <span class="bar" style="background:${KIND[k].c}"></span>
-      <span class="mid"><span class="t" style="display:block">${esc(shiftTitle(e)) || '—'}</span><span class="k" style="display:block">${esc(shiftSub(e, p))}${hol ? ' · svátek' : ''}</span>${swapTag(swapOf(p.id, y, m, d))}${b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : ''}</span>
+      <span class="mid"><span class="t" style="display:block">${esc(shiftTitle(e)) || '—'}</span><span class="k" style="display:block">${bytHi(esc(shiftSub(e, p)))}${hol ? ' · svátek' : ''}</span>${swapTag(swapOf(p.id, y, m, d))}${b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : ''}</span>
       <span class="h" style="color:${KIND[k].c}">${hoursOf(e) ? fmtH(hoursOf(e)) + ' h' : ''}</span></button>`;
   }).join('');
-  return `<div class="homeTop"><header class="top"><div><div class="eyebrow">Služby DD Boskovice · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div><h1>Moje směny</h1></div>
+  return `<div class="homeTop"><header class="top"><div><div class="eyebrow">Služby DD Boskovice · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídá'}</div><h1>Moje směny</h1></div>
     <div class="row"><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
     ${bellBtn()}</div></header>${hero}
 </div>
@@ -1098,7 +1106,7 @@ function renderMonth() {
   return `<div class="mhead">
       <button class="iconbtn" data-act="mprev" aria-label="Předchozí měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div class="c"><h1>${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</h1>
-        <button class="personbtn" data-act="pickview">${esc(p.name)} · ${p.byt ? 'Byt ' + p.byt : 'střídá'} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+        <button class="personbtn" data-act="pickview">${esc(p.name)} · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídá'} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
       <button class="iconbtn" data-act="mnext" aria-label="Další měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
     <div class="wd">${DOW.map((d, i) => `<span style="${i >= 5 ? 'color:var(--wkendTxt)' : ''}">${d}</span>`).join('')}</div>
     <div class="grid">${cells}</div>
@@ -1137,16 +1145,16 @@ function flatBody(y, m, d) {
   const isT = isToday(y, m, d), h = now.getHours() + now.getMinutes() / 60;
   const row = (it, label, b) => {
     const t = parseTime(it.e.time) || [9, 9 + (num(it.e.pvvc) || 8)];
-    const col = it.p.byt ? 'var(--blue)' : 'var(--teal)';
+    const col = bytCol(b);
     const done = isT ? Math.max(0, Math.min(100, (h - t[0]) / (t[1] - t[0]) * 100)) : 0;
     const sx = swapOf(it.p.id, y, m, d);
     const rest0 = !isT || !parseTime(it.e.time) ? '' : h < t[0] ? `začíná za ${dur(t[0] - h)}` : h < t[1] ? `zbývá ${dur(t[1] - h)}` : 'skončila';
     const rest = [sx ? `⇄ původně ${esc(sx.from)}` : '', rest0].filter(Boolean).join(' · ');
-    return `<button class="track ${b % 2 ? 'odd' : ''} ${sx ? 'swapped' : ''}" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(label)} – ${esc(it.p.name)}"><span class="blabel"><span>${esc(label)}</span>${label && b ? `<span class="bicons">${eventsOn(y, m, d, b).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}" title="${ev.time} ${(EVT[ev.type] || EVT.jine).l}">${evIcon(ev.type, 11)}</i>`).join('')}</span>` : ''}</span><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${done ? `<i class="done" style="width:${done.toFixed(1)}%"></i>` : ''}<span class="l1"><b>${esc(it.p.name)}</b><span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span>${rest ? `<span class="l2">${rest}</span>` : ''}</span></button>`;
+    return `<button class="track ${b % 2 ? 'odd' : ''} ${sx ? 'swapped' : ''}" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(label)} – ${esc(it.p.name)}"><span class="blabel"><span style="color:${bytCol(b)}">${esc(label)}</span>${label && b ? `<span class="bicons">${eventsOn(y, m, d, b).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}" title="${ev.time} ${(EVT[ev.type] || EVT.jine).l}">${evIcon(ev.type, 11)}</i>`).join('')}</span>` : ''}</span><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${done ? `<i class="done" style="width:${done.toFixed(1)}%"></i>` : ''}<span class="l1"><b>${esc(it.p.name)}</b><span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span>${rest ? `<span class="l2">${rest}</span>` : ''}</span></button>`;
   };
   const rows = [1, 2, 3, 4, 5].map(b => F.byFlat[b].length
       ? F.byFlat[b].map((it, i) => row(it, i ? '' : `Byt ${b}`, b)).join('')
-      : `<div class="track empty"><span class="blabel">Byt ${b}</span><span class="small" style="position:absolute;left:30%;top:50%;transform:translateY(-50%);color:#FF9A9A">nikdo ve službě</span></div>`).join('')
+      : `<div class="track empty"><span class="blabel" style="color:${bytCol(b)}">Byt ${b}</span><span class="small" style="position:absolute;left:30%;top:50%;transform:translateY(-50%);color:#FF9A9A">nikdo ve službě</span></div>`).join('')
     + F.unassigned.map(it => row(it, 'Bez bytu', 0)).join('');
   const ticks = [6, 9, 12, 15, 18, 21].map(t => `<span style="left:${pos(t)}%">${t}</span>`).join('');
   const dl = DOW_LONG[dowIdx(y, m, d)];
@@ -1357,15 +1365,15 @@ function openDay(pid, d) {
   const other = eventsOn(y, m, d).filter(ev => ev.byt !== bb);
   const dk = dKey(y, m, d), future = dk >= todayKey();
   const shift = e && k ? `<div class="card daycard" style="border-left:4px solid ${KIND[k].c}">
-      <div class="big2">${esc(shiftTitle(e)) || '—'}</div><div class="muted small">${esc(shiftSub(e, p))}</div>${(x => x ? `<div class="swnote2">⇄ Převzato výměnou – původně ${esc(x.from)}${x.sw.note ? `<br><span class="muted">„${esc(x.sw.note)}“</span>` : ''}</div>` : '')(swapOf(pid, y, m, d))}
+      <div class="big2">${esc(shiftTitle(e)) || '—'}</div><div class="muted small">${bytHi(esc(shiftSub(e, p)))}</div>${(x => x ? `<div class="swnote2">⇄ Převzato výměnou – původně ${esc(x.from)}${x.sw.note ? `<br><span class="muted">„${esc(x.sw.note)}“</span>` : ''}</div>` : '')(swapOf(pid, y, m, d))}
       ${hoursOf(e) ? `<div class="g3" style="margin-top:10px"><div><div class="k">PVVČ</div><div class="v2">${fmtH(num(e.pvvc))} h</div></div><div><div class="k">PS</div><div class="v2">${fmtH(num(e.ps))} h</div></div><div><div class="k">Náhrada</div><div class="v2">${fmtH(num(e.nahr))} h</div></div></div>` : ''}</div>`
     : `<div class="card daycard"><div class="big2">Volno</div></div>`;
   const canSwap = pid === S.me && isShift(e) && future;
-  openSheet(`<div class="eyebrow">${esc(p.name)} · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div>
+  openSheet(`<div class="eyebrow">${esc(p.name)} · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídá'}</div>
     <h3>${DOW_LONG[dowIdx(y, m, d)]} ${d}. ${MONTHS_GEN[m]} ${y}${isHoliday(y, m, d) ? ' · svátek' : ''}</h3>
     <div style="margin-top:12px">${shift}</div>
     ${canSwap ? `<button class="btn" style="width:100%;margin-top:8px" data-act="newSwap" data-date="${dk}">⇄ Navrhnout výměnu této směny</button>` : ''}
-    <div class="row" style="justify-content:space-between;margin:16px 2px 8px"><h2>Akce${bb ? ' · Byt ' + bb : ''}</h2></div>
+    <div class="row" style="justify-content:space-between;margin:16px 2px 8px"><h2>Akce${bb ? ' · ' + bytHi('Byt ' + bb) : ''}</h2></div>
     <div class="stack" style="gap:8px">${(bb ? evs : other).map(ev => evCard(ev)).join('') || '<div class="card small muted">Na tento den nejsou žádné akce.</div>'}</div>
     ${bb && other.length ? `<h2 style="margin:16px 2px 8px">Ostatní byty</h2><div class="stack" style="gap:8px">${other.map(ev => evCard(ev)).join('')}</div>` : ''}
     <button class="btn primary" style="width:100%;margin-top:10px" data-act="newEvent" data-date="${dk}" data-byt="${bb || 1}">+ Přidat akci</button>
@@ -1374,7 +1382,7 @@ function openDay(pid, d) {
 function openEdit(pid, d) {
   const p = person(pid), y = UI.y, m = UI.m, e = getE(pid, y, m, d) || {};
   const bb = bytOf(pid, y, m, d), evs = bb ? eventsOn(y, m, d, bb) : [];
-  openSheet(`<div class="eyebrow">${esc(p.name)} · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div>
+  openSheet(`<div class="eyebrow">${esc(p.name)} · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídá'}</div>
     <h3>${DOW_LONG[dowIdx(y, m, d)]} ${d}. ${MONTHS_GEN[m]} ${y}${isHoliday(y, m, d) ? ' · svátek' : ''}</h3>
     <div data-pane="akce" class="hidden"><div class="stack" style="gap:8px;margin:12px 0">${evs.map(ev => evCard(ev)).join('') || `<div class="card small muted">${bb ? 'Na Bytě ' + bb + ' tento den nejsou akce.' : 'Tento den nejsi ve službě na žádném bytě.'}</div>`}</div>
       <button class="btn primary" style="width:100%" data-act="newEvent" data-date="${dKey(y, m, d)}" data-byt="${bb || p.byt || 1}">+ Přidat akci</button></div>
