@@ -101,7 +101,8 @@ h2{margin:0;font-size:16px;font-weight:700}
 .dbtn.hol{background:var(--holiday);color:var(--holidayTxt)}
 .dbtn.sel{background:var(--amber);color:#1C1B20}
 .stickytop{position:sticky;top:0;z-index:5;background:var(--bg);margin:calc(-8px - var(--safe-top)) -16px 0;padding:calc(var(--safe-top) + 8px) 0 0}
-.apptitle{font-size:22px;margin:0;padding:4px 20px 10px}
+.titlerow{display:flex;align-items:center;justify-content:space-between;padding:0 16px 8px 20px}
+.apptitle{font-size:22px;margin:0}
 .stickytop .daystrip{padding:2px 16px 8px;scroll-snap-type:x mandatory}
 .dbtn.tod:not(.sel){box-shadow:inset 0 0 0 2px var(--amber)}
 .msep{flex:none;align-self:center;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 2px}
@@ -117,7 +118,9 @@ h2{margin:0;font-size:16px;font-weight:700}
 .track{height:32px;border-radius:9px;background:#1F1E24;position:relative;border:0;width:100%;padding:0;display:block}
 .track .fill{position:absolute;top:0;bottom:0;border-radius:9px;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:12px;font-weight:800;color:#1C1B20;white-space:nowrap;overflow:hidden}
 .track .fill span{font-weight:500}
-.track .blabel{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:15px;font-weight:800;color:var(--text);pointer-events:none}
+.track .blabel{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:15px;font-weight:800;color:var(--text);pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.bicons{display:flex;gap:3px}.bicons:empty{display:none}
+.bicons i{width:16px;height:16px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:#1C1B20}
 .track .fill b{position:relative;z-index:1;font-weight:800}
 .flats .track .fill{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px}
 .track .fill .l1{display:flex;gap:6px;font-weight:500}
@@ -154,6 +157,13 @@ h2{margin:0;font-size:16px;font-weight:700}
 .field textarea{resize:vertical}
 .daycard .big2{font-size:26px;font-weight:800;letter-spacing:-.01em}
 .v2{font-size:17px;font-weight:800}
+.fab{min-width:64px!important;margin-top:-26px}
+.fab .fabin{position:relative;width:58px;height:58px;border-radius:29px;background:var(--amber);color:#1C1B20;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(245,181,68,.35),0 0 0 5px var(--bg)}
+.fab .fabin::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--amber);animation:fabPulse 2.2s ease-out infinite}
+@keyframes fabPulse{0%{transform:scale(1);opacity:.8}70%{transform:scale(1.55);opacity:0}100%{transform:scale(1.55);opacity:0}}
+@media (prefers-reduced-motion:reduce){.fab .fabin::after{animation:none}}
+.fabopt{display:flex;align-items:center;gap:12px;background:var(--card);border:0;border-radius:16px;padding:12px;width:100%;text-align:left;min-height:64px}
+.fabopt .grow{flex:1;display:flex;flex-direction:column}.fabopt b{font-size:16px}.fabopt .sub{font-size:12px;color:var(--muted)}
 .track.empty{border:1px solid #6A3035;background:#2C2124}
 .flats .track{height:52px;border-radius:14px;background:var(--card)}
 .flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
@@ -200,8 +210,8 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
 
 <nav class="tabs" aria-label="Hlavní navigace">
   <button data-tab="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Směny</button>
-  <button data-tab="month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/></svg>Měsíc</button>
   <button data-tab="flats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Byty</button>
+  <button class="fab" data-act="fab" aria-label="Přidat"><span class="fabin"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
   <button data-tab="swaps"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>Výměny<span class="nbadge hidden" id="swBadge"></span></button>
   <button data-tab="more"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>Více</button>
 </nav>
@@ -216,8 +226,13 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.08';
+const VERSION = '1.09';
 const CHANGELOG = [
+  { v: '1.09', date: '1. 12. 2026', items: [
+    'Měsíc přesunut ze spodní lišty na ikonu kalendáře vedle nadpisu v Bytech',
+    'Akce na řádcích bytů: místo teček malé ikonky typu akce pod číslem bytu',
+    'Pulzující tlačítko + uprostřed spodní lišty: přidat akci nebo výměnu'
+  ]},
   { v: '1.08', date: '1. 12. 2026', items: [
     'Klepnutí na den otevře jen náhled: směna, akce, přidání akce, návrh výměny',
     'Úpravy rozpisu, import Excelu a lidé jen v režimu správce (PIN ve Více)'
@@ -715,7 +730,7 @@ function renderHome() {
   }
   const empty = !hasData(ymKey(y, m));
   return `<header class="top"><div><div class="eyebrow">${MONTHS[m]} ${y} · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div><h1>Moje směny</h1></div>
-    <div class="row"><button class="iconbtn" data-act="newEvent" aria-label="Přidat akci"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
+    <div class="row"><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
     <button class="avatar" data-act="tab" data-tab="more" aria-label="Profil">${esc(initials(p.name))}</button></div></header>
     ${monthBanner()}
     ${empty ? emptyMonth() : `${hero}${stats}<div class="label">Rozpis · ${MONTHS[m]}</div><div class="stack" style="gap:8px">${rows.join('') || '<div class="empty">Tento měsíc nemáš žádné směny.</div>'}</div>`}`;
@@ -777,7 +792,7 @@ function renderFlats() {
     const sep = dd === 1 ? `<span class="msep">${MONTHS[mm]}</span>` : '';
     return `${sep}<button class="dbtn ${cls}" data-act="fday" data-date="${yy}-${mm}-${dd}"><small>${DOW[di]}</small><b>${dd}</b></button>`;
   }).join('');
-  return `<div class="stickytop"><h1 class="apptitle">Služby DD Boskovice</h1><div class="daystrip" id="strip">${items}</div></div><div id="flatBody">${flatBody(y, m, d)}</div>`;
+  return `<div class="stickytop"><div class="titlerow"><h1 class="apptitle">Služby DD Boskovice</h1><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button></div><div class="daystrip" id="strip">${items}</div></div><div id="flatBody">${flatBody(y, m, d)}</div>`;
 }
 function flatBody(y, m, d) {
   const F = flatsFor(y, m, d);
@@ -789,7 +804,7 @@ function flatBody(y, m, d) {
     const col = it.p.byt ? 'var(--blue)' : 'var(--teal)';
     const done = isT ? Math.max(0, Math.min(100, (h - t[0]) / (t[1] - t[0]) * 100)) : 0;
     const rest = !isT || !parseTime(it.e.time) ? '' : h < t[0] ? `začíná za ${dur(t[0] - h)}` : h < t[1] ? `zbývá ${dur(t[1] - h)}` : 'skončila';
-    return `<button class="track ${b % 2 ? 'odd' : ''}" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(label)} – ${esc(it.p.name)}"><span class="blabel">${esc(label)}</span>${label ? eventsOn(y, m, d, b).map(ev => { const hh = +ev.time.slice(0, 2) + +ev.time.slice(3) / 60; return `<i class="evmark" style="left:${pos(hh).toFixed(1)}%;background:${(EVT[ev.type] || EVT.jine).c}"></i>`; }).join('') : ''}<span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${done ? `<i class="done" style="width:${done.toFixed(1)}%"></i>` : ''}<span class="l1"><b>${esc(it.p.name)}</b><span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span>${rest ? `<span class="l2">${rest}</span>` : ''}</span></button>`;
+    return `<button class="track ${b % 2 ? 'odd' : ''}" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(label)} – ${esc(it.p.name)}"><span class="blabel"><span>${esc(label)}</span>${label && b ? `<span class="bicons">${eventsOn(y, m, d, b).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}" title="${ev.time} ${(EVT[ev.type] || EVT.jine).l}">${evIcon(ev.type, 11)}</i>`).join('')}</span>` : ''}</span><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${done ? `<i class="done" style="width:${done.toFixed(1)}%"></i>` : ''}<span class="l1"><b>${esc(it.p.name)}</b><span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span>${rest ? `<span class="l2">${rest}</span>` : ''}</span></button>`;
   };
   const rows = [1, 2, 3, 4, 5].map(b => F.byFlat[b].length
       ? F.byFlat[b].map((it, i) => row(it, i ? '' : `Byt ${b}`, b)).join('')
@@ -1135,7 +1150,7 @@ async function importJson(file) {
 
 /* ---------- události ---------- */
 document.addEventListener('click', ev => {
-  const tab = ev.target.closest('nav.tabs button');
+  const tab = ev.target.closest('nav.tabs button[data-tab]');
   if (tab) {
     UI.tab = tab.dataset.tab; UI.view = null;
     if (UI.tab === 'flats') { UI.y = now.getFullYear(); UI.m = now.getMonth(); UI.flatDay = null; } // Byty = zpět na dnešek
@@ -1188,6 +1203,15 @@ document.addEventListener('click', ev => {
       S.admin = true; save(); render(); toast('Režim správce zapnut'); break;
     }
     case 'adminOff': S.admin = false; save(); render(); toast('Režim správce vypnut'); break;
+    case 'fab': {
+      const dk = UI.tab === 'flats' && UI.flatDay ? dKey(UI.y, UI.m, UI.flatDay) : todayKey();
+      openSheet(`<h3>Co chceš přidat?</h3><div class="stack" style="margin-top:14px">
+        <button class="fabopt" data-act="newEvent" data-date="${dk}"><span class="evic" style="background:var(--green)">${evIcon('jine', 20)}</span><span class="grow"><b>Akce</b><span class="sub">Zubař, doktor, logopedie, OSPOD, psycholog…</span></span></button>
+        <button class="fabopt" data-act="newSwap"><span class="evic" style="background:var(--teal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg></span><span class="grow"><b>Výměna směny</b><span class="sub">Žádost kolegovi s popisem výměny</span></span></button>
+        ${isAdmin() ? `<button class="fabopt" data-act="import"><span class="evic" style="background:var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="grow"><b>Rozpis z Excelu</b><span class="sub">Jen správce</span></span></button>` : ''}
+      </div>`);
+      break;
+    }
     case 'close': closeSheet(); break;
   }
 });
