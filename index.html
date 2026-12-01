@@ -186,11 +186,15 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#202026;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:10px 16px calc(16px + var(--safe-bot));max-height:90vh;overflow-y:auto}
-.grab{width:40px;height:5px;border-radius:3px;background:#4A4952;margin:0 auto 10px}
+.grab{display:block;width:100%;height:26px;border:0;background:none;margin:-6px 0 4px;padding:0;cursor:pointer}
+.grab span{display:block;width:44px;height:5px;border-radius:3px;background:#4A4952;margin:0 auto}
+.sheet{animation:sheetIn .22s ease;overscroll-behavior:contain}
+@keyframes sheetIn{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 .sheet h3{margin:4px 0 2px;font-size:20px}
 .presets{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .presets button{border:0;border-radius:12px;padding:9px 12px;background:var(--card2);font-size:13px;font-weight:600;min-height:40px}
-.field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;min-width:0}
+.field input[type=date],.field input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;text-align:left}
 .field label{font-size:12px;color:var(--muted)}
 .field input,.field select,.field textarea{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:44px;width:100%;font-size:16px}
 .g3f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -226,8 +230,12 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.09';
+const VERSION = '1.10';
 const CHANGELOG = [
+  { v: '1.10', date: '1. 12. 2026', items: [
+    'Panely se zavírají klepnutím na čárku nahoře, stažením dolů nebo swipem od okraje obrazovky',
+    'Oprava: pole Datum a Čas v nové akci už nepřetéká z obrazovky'
+  ]},
   { v: '1.09', date: '1. 12. 2026', items: [
     'Měsíc přesunut ze spodní lišty na ikonu kalendáře vedle nadpisu v Bytech',
     'Akce na řádcích bytů: místo teček malé ikonky typu akce pod číslem bytu',
@@ -441,7 +449,7 @@ function openEventForm(id, pre = {}) {
   openSheet(`<h3>${ev.id ? 'Upravit akci' : 'Nová akce'}</h3>
     <div class="typechips">${Object.entries(EVT).map(([k, T]) => `<button type="button" data-type="${k}" class="${ev.type === k ? 'on' : ''}" style="--c:${T.c}">${evIcon(k, 16)}${T.l}</button>`).join('')}</div>
     <div class="field"><label for="evChild">Dítě</label><input id="evChild" value="${esc(ev.child)}" placeholder="Jméno dítěte" autocomplete="off"></div>
-    <div class="g3f" style="grid-template-columns:1.4fr 1fr"><div class="field"><label for="evDate">Datum</label><input id="evDate" type="date" value="${ev.date}"></div><div class="field"><label for="evTime">Čas</label><input id="evTime" type="time" value="${ev.time}"></div></div>
+    <div class="g3f" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)"><div class="field"><label for="evDate">Datum</label><input id="evDate" type="date" value="${ev.date}"></div><div class="field"><label for="evTime">Čas</label><input id="evTime" type="time" value="${ev.time}"></div></div>
     <div class="field"><label>Byt</label><div class="bytchips">${[1, 2, 3, 4, 5].map(b => `<button type="button" data-byt="${b}" class="${ev.byt === b ? 'on' : ''}">${b}</button>`).join('')}</div></div>
     <div class="field"><label for="evWith">Doprovod</label><select id="evWith"><option value="">Automaticky – kdo je na bytě ve službě</option>${staff}</select></div>
     <div class="field"><label for="evPlace">Místo</label><input id="evPlace" value="${esc(ev.place)}" placeholder="Ordinace, adresa…" autocomplete="off"></div>
@@ -891,8 +899,31 @@ function renderMore() {
 
 /* ---------- spodní panely ---------- */
 function openSheet(html, onMount) {
-  $('#sheetRoot').innerHTML = `<div class="scrim" data-act="closeScrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
-  onMount && onMount($('#sheetRoot .sheet'));
+  $('#sheetRoot').innerHTML = `<div class="scrim" data-act="closeScrim"><div class="sheet" role="dialog" aria-modal="true"><button class="grab" data-act="close" aria-label="Zavřít"><span></span></button>${html}</div></div>`;
+  const sh = $('#sheetRoot .sheet');
+  // zavření gestem: stažení dolů (když je panel nahoře) nebo swipe do strany
+  let sx = 0, sy = 0, dx = 0, dy = 0, mode = null, edge = 0;
+  sh.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = dy = 0; mode = null; sh.style.transition = 'none';
+    edge = sx < 28 ? 1 : sx > window.innerWidth - 28 ? -1 : 0; }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    dx = e.touches[0].clientX - sx; dy = e.touches[0].clientY - sy;
+    if (!mode) {
+      if (edge && dx * edge > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) mode = 'x'; // jen swipe od okraje směrem dovnitř
+      else if (dy > 10 && sh.scrollTop <= 0 && Math.abs(dy) > Math.abs(dx)) mode = 'y';
+      else if (Math.abs(dy) > 10) mode = 'none';
+    }
+    if (mode === 'x') { e.preventDefault(); sh.style.transform = `translateX(${dx}px)`; sh.style.opacity = 1 - Math.min(.6, Math.abs(dx) / 500); }
+    else if (mode === 'y') { e.preventDefault(); sh.style.transform = `translateY(${Math.max(0, dy)}px)`; }
+  }, { passive: false });
+  sh.addEventListener('touchend', () => {
+    sh.style.transition = 'transform .22s ease, opacity .22s ease';
+    if ((mode === 'x' && Math.abs(dx) > 90) || (mode === 'y' && dy > 110)) {
+      sh.style.transform = mode === 'x' ? `translateX(${dx > 0 ? '110%' : '-110%'})` : 'translateY(110%)'; sh.style.opacity = mode === 'x' ? 0 : 1;
+      setTimeout(closeSheet, 200);
+    } else { sh.style.transform = ''; sh.style.opacity = ''; }
+    mode = null;
+  });
+  onMount && onMount(sh);
 }
 const closeSheet = () => { $('#sheetRoot').innerHTML = ''; };
 
