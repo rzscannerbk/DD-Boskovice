@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C1B20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Směny DD">
+<title>Směny DD</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#1C1B20; --bg2:#141317; --card:#26252B; --card2:#2A2930; --line:#36353C; --nav:#232228;
+  --text:#F2F1F5; --muted:#A3A1AD; --soft:#D6D3DE;
+  --amber:#F5B544; --blue:#6EA8FE; --teal:#4FD1C5; --violet:#B79CFF; --pink:#F28BB0; --green:#7BD88F; --red:#FF6B6B;
+  --wkend:#26231F; --wkendTxt:#E2B865; --holiday:#3A2A22; --holidayTxt:#FF9B6B;
+  --safe-top:env(safe-area-inset-top); --safe-bot:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;font-size:15px}
+body{min-height:100vh;overscroll-behavior-y:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+main{padding:calc(var(--safe-top) + 8px) 16px calc(84px + var(--safe-bot)) ;max-width:560px;margin:0 auto}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px 12px}
+.eyebrow{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+h1{margin:2px 0 0;font-size:28px;font-weight:800;letter-spacing:-.01em}
+h2{margin:0;font-size:16px;font-weight:700}
+.iconbtn{width:44px;height:44px;border-radius:14px;border:0;background:var(--card2);display:flex;align-items:center;justify-content:center;flex:none}
+.avatar{width:44px;height:44px;border-radius:22px;border:0;background:var(--amber);color:#1C1B20;font-weight:800;font-size:15px;flex:none}
+.row{display:flex;align-items:center;gap:8px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border-radius:18px;padding:14px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.label{font-size:13px;font-weight:600;color:var(--muted);margin:14px 2px 8px}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;margin-bottom:10px}
+.btn{border:0;border-radius:12px;padding:11px 14px;background:var(--card2);font-weight:600;min-height:44px}
+.btn.primary{background:var(--amber);color:#1C1B20}
+.btn.danger{background:#3A2326;color:#FF9A9A}
+.btn.small{min-height:36px;padding:7px 12px;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
+/* hero */
+.hero{background:#2E2A22;border:1px solid #4A3F28;border-radius:22px;padding:18px}
+.hero .when{display:flex;justify-content:space-between;align-items:center}
+.hero .when span:first-child{font-size:12px;font-weight:700;color:var(--amber);letter-spacing:.06em;text-transform:uppercase}
+.hero .big{font-size:40px;font-weight:800;margin-top:8px;line-height:1;letter-spacing:-.02em}
+.hero .sub{font-size:14px;color:var(--soft);margin-top:8px}
+.prog{margin-top:14px;height:8px;border-radius:4px;background:#4A3F28;overflow:hidden}
+.prog>div{height:100%;background:var(--amber);border-radius:4px}
+.hero .foot{display:flex;justify-content:space-between;font-size:12px;color:#BDB9C7;margin-top:6px}
+.stats{display:flex;gap:8px;margin-top:10px}
+.stat{flex:1;background:var(--card);border-radius:16px;padding:12px}
+.stat .k{font-size:11px;color:var(--muted)}
+.stat .v{font-size:20px;font-weight:800;margin-top:2px}
+.stat .v small{font-size:13px;color:var(--muted);font-weight:500}
+/* shift rows */
+.srow{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:10px 12px;min-height:58px;border:0;width:100%;text-align:left}
+.srow.past{opacity:.5}
+.srow.today{outline:2px solid var(--amber)}
+.srow .d{width:40px;text-align:center;flex:none}
+.srow .d small{display:block;font-size:11px;color:var(--muted)}
+.srow .d b{font-size:18px}
+.srow .bar{width:4px;align-self:stretch;border-radius:2px;flex:none}
+.srow .mid{flex:1;min-width:0}
+.srow .t{font-size:15px;font-weight:600}
+.srow .k{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .h{font-size:13px;font-weight:700}
+/* month grid */
+.mhead{display:flex;align-items:center;justify-content:space-between;padding:12px 4px}
+.mhead .c{text-align:center}
+.mhead h1{font-size:24px}
+.personbtn{border:0;background:none;color:var(--muted);font-size:13px;padding:4px 8px;border-radius:8px;display:inline-flex;align-items:center;gap:4px}
+.wd,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wd{font-size:11px;color:var(--muted);text-align:center;margin-bottom:6px}
+.cell{height:54px;border-radius:12px;border:0;background:var(--nav);padding:6px 0 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.cell.empty{background:transparent}
+.cell.we{background:var(--wkend)} .cell.we .n{color:var(--wkendTxt)}
+.cell.hol{background:var(--holiday)} .cell.hol .n{color:var(--holidayTxt)}
+.cell.today{outline:2px solid var(--amber)}
+.cell .n{font-size:14px;font-weight:600}
+.tag{font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;color:#1C1B20;min-height:15px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#BDB9C7;margin:12px 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.stackbar{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;background:var(--card2)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g3 .k{font-size:11px;color:var(--muted)} .g3 .v{font-size:20px;font-weight:800}
+.sumline{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;font-size:14px}
+/* flats */
+.daystrip{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;scroll-snap-type:x proximity}
+.daystrip::-webkit-scrollbar{display:none}
+.dbtn{flex:none;width:46px;height:56px;border-radius:14px;border:0;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;scroll-snap-align:center}
+.dbtn small{font-size:11px}
+.dbtn b{font-size:17px}
+.dbtn.we{background:var(--wkend);color:var(--wkendTxt)}
+.dbtn.hol{background:var(--holiday);color:var(--holidayTxt)}
+.dbtn.sel{background:var(--amber);color:#1C1B20}
+.dbtn .dot{width:5px;height:5px;border-radius:3px;background:var(--red)}
+.axis{position:relative;height:14px;font-size:10px;color:var(--muted);margin:0 12px}
+.axis span{position:absolute;transform:translateX(-1px)}
+.flats{position:relative;display:flex;flex-direction:column;gap:8px}
+.flat{background:var(--card);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.flat.missing{border:1px solid #6A3035;background:#2C2124}
+.flat .fh{display:flex;align-items:baseline;gap:8px}
+.flat .fh b{font-size:16px}
+.flat .fh span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:32px;border-radius:9px;background:#1F1E24;position:relative;border:0;width:100%;padding:0;display:block}
+.track .fill{position:absolute;top:0;bottom:0;border-radius:9px;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:12px;font-weight:800;color:#1C1B20;white-space:nowrap;overflow:hidden}
+.track .fill span{font-weight:500}
+.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--amber);border-radius:1px;pointer-events:none;z-index:2}
+/* list (více) */
+.list{background:var(--card);border-radius:18px;overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;padding:13px 14px;border:0;background:none;width:100%;text-align:left;min-height:52px;border-bottom:1px solid var(--line)}
+.li:last-child{border-bottom:0}
+.li .grow{flex:1;min-width:0}
+.li .sub{font-size:12px;color:var(--muted)}
+/* nav – ikony dole, bez prázdného pruhu */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;align-items:flex-start;background:rgba(35,34,40,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid #303036;padding:7px 8px max(6px, calc(var(--safe-bot) - 16px));z-index:20}
+nav.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:11px;min-width:64px;min-height:44px;padding-top:2px}
+nav.tabs button.on{color:var(--amber);font-weight:700}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#202026;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:10px 16px calc(16px + var(--safe-bot));max-height:90vh;overflow-y:auto}
+.grab{width:40px;height:5px;border-radius:3px;background:#4A4952;margin:0 auto 10px}
+.sheet h3{margin:4px 0 2px;font-size:20px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.presets button{border:0;border-radius:12px;padding:9px 12px;background:var(--card2);font-size:13px;font-weight:600;min-height:40px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.field label{font-size:12px;color:var(--muted)}
+.field input,.field select,.field textarea{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:44px;width:100%;font-size:16px}
+.g3f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.actions{display:flex;gap:8px;margin-top:8px}
+.actions .btn{flex:1}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-bot));transform:translateX(-50%);background:#F2F1F5;color:#1C1B20;padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:60;max-width:90vw}
+.empty{text-align:center;padding:28px 14px;color:var(--muted)}
+.empty b{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
+.report{font-size:13px;line-height:1.5;background:var(--card);border-radius:12px;padding:10px 12px;max-height:240px;overflow:auto;white-space:pre-line}
+.ver{font-size:12px;color:var(--muted);text-align:center;margin:18px 0 4px}
+.cl h4{margin:10px 0 4px;font-size:14px}
+.cl ul{margin:0;padding-left:18px;color:var(--soft);font-size:13px;line-height:1.5}
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<nav class="tabs" aria-label="Hlavní navigace">
+  <button data-tab="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Směny</button>
+  <button data-tab="month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/></svg>Měsíc</button>
+  <button data-tab="flats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Byty</button>
+  <button data-tab="more"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>Více</button>
+</nav>
+
+<div id="sheetRoot"></div>
+<input type="file" id="fileXlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
+<input type="file" id="fileJson" accept=".json,application/json" class="hidden">
+
+<script>
+'use strict';
+/* =========================================================
+   Směny DD – rozpis služeb dětského domova
+   Verze 1.00 – lokální data (localStorage), Firebase později
+   ========================================================= */
+const VERSION = '1.00';
+const CHANGELOG = [
+  { v: '1.00', date: '1. 12. 2026', items: [
+    'První verze: Moje směny, Měsíc s výkazem, Byty (kdo kde slouží), Více',
+    '5 bytů se stálými vychovateli + střídající se vychovatelé',
+    'Úprava dne: rychlé volby směn, PVVČ / PS / náhrady, byt, poznámka',
+    'Import rozpisu z Excelu (.xlsx) přímo v telefonu',
+    'Kontrola obsazení bytů, státní svátky, výkaz hodin proti fondu',
+    'Záloha a obnova dat (JSON), funguje i offline'
+  ]}
+];
+
+const KEY = 'smenyDD.v1';
+const MONTHS = ['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'];
+const MONTHS_GEN = ['ledna','února','března','dubna','května','června','července','srpna','září','října','listopadu','prosince'];
+const DOW = ['Po','Út','St','Čt','Pá','So','Ne'];
+const DOW_LONG = ['pondělí','úterý','středa','čtvrtek','pátek','sobota','neděle'];
+const KIND = {
+  V: { c: 'var(--amber)', hex: '#F5B544', label: 'Celodenní' },
+  O: { c: 'var(--blue)',  hex: '#6EA8FE', label: 'Odpolední' },
+  S: { c: 'var(--violet)',hex: '#B79CFF', label: 'Související práce' },
+  N: { c: 'var(--pink)',  hex: '#F28BB0', label: 'Náhrada' },
+  X: { c: '#77737F',      hex: '#77737F', label: 'Poznámka' }
+};
+const PRESETS = [
+  { l: '09:00–21:00', time: '09.00-21.00', pvvc: 12, ps: 0, nahr: 0 },
+  { l: '12:30–22:00', time: '12.30-22.00', pvvc: 7, ps: 3, nahr: 0 },
+  { l: '11:30–21:00', time: '11.30-21.00', pvvc: 7, ps: 3, nahr: 0 },
+  { l: '12:00–21:30', time: '12.00-21.30', pvvc: 7, ps: 3, nahr: 0 },
+  { l: 'Jen PS 8 h', time: '', pvvc: 0, ps: 8, nahr: 0 },
+  { l: 'Náhrada 8 h', time: '', pvvc: 0, ps: 0, nahr: 8 },
+  { l: 'Volno', clear: true }
+];
+
+/* ---------- pomocné ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const slug = s => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const ymKey = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}`;
+const dim = (y, m) => new Date(y, m + 1, 0).getDate();
+const dowIdx = (y, m, d) => (new Date(y, m, d).getDay() + 6) % 7; // 0 = Po
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const fmtH = n => (Math.round(n * 10) / 10).toString().replace('.', ',');
+const initials = name => (name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mo - 1, da);
+}
+const holCache = {};
+function holidays(y) {
+  if (holCache[y]) return holCache[y];
+  const s = new Set(['1-1', '5-1', '5-8', '7-5', '7-6', '9-28', '10-28', '11-17', '12-24', '12-25', '12-26']);
+  const e = easter(y);
+  const gf = new Date(e); gf.setDate(e.getDate() - 2);
+  const em = new Date(e); em.setDate(e.getDate() + 1);
+  s.add(`${gf.getMonth() + 1}-${gf.getDate()}`); s.add(`${em.getMonth() + 1}-${em.getDate()}`);
+  return (holCache[y] = s);
+}
+const isHoliday = (y, m, d) => holidays(y).has(`${m + 1}-${d}`);
+
+function parseTime(t) {
+  const m = String(t || '').match(/(\d{1,2})[.:](\d{2})\s*[-–]\s*(\d{1,2})[.:](\d{2})/);
+  if (!m) return null;
+  return [ +m[1] + +m[2] / 60, +m[3] + +m[4] / 60 ];
+}
+const fmtTime = t => { const m = String(t || '').match(/(\d{1,2})[.:](\d{2})\s*[-–]\s*(\d{1,2})[.:](\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]} – ${m[3].padStart(2, '0')}:${m[4]}` : ''; };
+const isShift = e => !!e && (!!parseTime(e.time) || num(e.pvvc) > 0);
+function kindOf(e) {
+  if (!e) return null;
+  if (isShift(e)) { const t = parseTime(e.time); return (num(e.pvvc) >= 12 || (t && t[1] - t[0] >= 11.5)) ? 'V' : 'O'; }
+  if (num(e.nahr) > 0) return 'N';
+  if (num(e.ps) > 0) return 'S';
+  if (e.note) return 'X';
+  return null;
+}
+const hoursOf = e => e ? num(e.pvvc) + num(e.ps) + num(e.nahr) : 0;
+
+/* ---------- výchozí lidé ---------- */
+const DEFAULT_STAFF = [
+  ['Navrátil', 1], ['Vaculová', 1], ['Měcháčková', 2], ['Juřeková', 2], ['Kubíčková', 3], ['Kukleta', 3],
+  ['Richterová', 4], ['Ráčilová', 4], ['Bartoněk', 5], ['Musilová', 5],
+  ['Řezáčová', 0], ['Petrášová', 0], ['Opluštilová', 0, 120], ['Vichtová', 0], ['Staňková', 0, 120]
+].map(([name, byt, fond]) => ({ id: slug(name), name, byt, fond: fond || 160 }));
+
+/* ---------- listopad 2026 přepsaný z fotek (ověřit importem Excelu) ---------- */
+function seedNovember() {
+  const W = '09.00-21.00', O = '12.30-22.00', M = '11.30-21.00', T = '12.00-21.30';
+  // [den, doba, PVVČ, PS, náhr, byt, poznámka]
+  const D = {
+    'richterova': [[1,W,12],[2,'',0,8],[4,O,7,3],[5,O,7,3],[9,O,7,5],[10,O,7,3],[13,O,7,3],[14,W,12],[15,W,12],[18,O,7,3],[19,O,7,3],[23,O,7,5],[24,O,7,3],[26,'',0,4,4],[27,'',0,0,8,0,'x'],[28,'',0,0,0,0,'x'],[29,'',0,0,0,0,'x'],[30,'',0,6]],
+    'racilova': [[2,O,7,5],[3,O,7,3],[6,O,7,3],[7,W,12],[8,W,12],[9,'',0,6],[11,O,7,3],[12,O,7,3],[16,O,7,3],[17,W,12],[19,'',0,4,4],[20,'',0,0,8],[23,'',0,8],[25,O,7,3],[26,O,7,3],[30,O,7,5]],
+    'bartonek': [[2,M,7,5],[3,M,7,3],[4,'',0,0,0,0,'x'],[6,M,7,3],[7,W,12],[8,W,12],[9,'',0,6],[11,'',0,0,0,0,'x'],[12,'',0,8,0,0,'školení'],[16,W,12],[18,'',0,8,0,0,'školení'],[20,M,7,3],[21,W,12],[22,W,12],[23,'',0,8],[25,'',0,0,0,0,'x'],[26,'',0,0,8],[27,'',0,0,8],[30,M,7,5]],
+    'musilova': [[2,'',0,8,0,0,'x'],[3,'',0,0,0,0,'x'],[4,M,7,3],[5,M,7,3],[9,'',0,8,0,0,'x'],[10,'',0,0,0,0,'x'],[11,M,7,3],[13,M,7,3],[14,W,12],[15,W,12],[18,M,7,3],[19,M,7,3],[23,'',0,8,0,0,'x'],[24,'',0,0,8,0,'x'],[25,'',0,0,8],[27,M,7,5],[28,W,12],[29,W,12],[30,'',0,0,0,0,'x']],
+    'navratil': [[1,W,12],[2,'',0,8],[4,O,7,3],[5,O,7,3],[9,O,7,5],[10,O,7,3],[13,O,7,3],[14,W,12],[15,W,12],[18,O,7,3],[19,O,7,3],[23,'',0,8],[24,'',0,0,8],[25,'',0,0,8],[26,'',0,0,8],[27,'',0,0,8],[30,'',0,4]],
+    'vaculova': [[1,W,12],[2,'',0,8],[3,'',0,0,0,0,'x'],[4,'',0,6,0,0,'x'],[5,'',0,0,0,0,'x'],[6,'',0,0,8,0,'x'],[7,'',0,0,0,0,'x'],[8,'',0,0,0,0,'x'],[9,'',0,0,8,0,'x'],[10,'',0,0,8,0,'x'],[11,'',0,0,8,0,'x'],[12,'',0,0,8,0,'x'],[13,'',0,0,8,0,'x'],[14,'',0,0,0,0,'x'],[15,'',0,0,0,0,'x'],[16,'',0,0,8,0,'x'],[17,'',0,0,0,0,'x'],[18,'',0,0,8,0,'x'],[19,'',0,0,8,0,'x'],[20,'',0,0,8,0,'x'],[21,'',0,0,0,0,'x'],[22,'',0,0,0,0,'x'],[23,O,7,5],[24,O,7,3],[25,O,7,3],[26,O,7,3],[30,O,7,5]],
+    'mechackova': [[1,W,12],[2,'',0,8],[4,M,7,3],[5,M,7,3],[9,'',0,8],[12,'',0,0,8],[13,M,7,3],[14,W,12],[15,W,12],[18,'',0,4,0,0,'Krej.'],[19,M,7,5],[23,M,7,5],[24,'',0,0,0,0,'Krej.'],[27,M,7,3],[28,W,12],[29,W,12],[30,'',0,8]],
+    'jurekova': [[2,M,7,5],[6,M,7,3],[7,W,12],[8,W,12],[9,'',0,8],[11,M,7,5],[12,M,7,3],[16,'',0,0,8,0,'x'],[17,'',0,0,0,0,'x'],[20,M,7,5],[21,W,12],[22,W,12],[23,'',0,8],[25,M,7,3],[26,M,7,3],[30,M,7,5]],
+    'kukleta': [[2,T,7,5],[3,T,7,3],[4,'',0,6],[9,'',0,8],[11,T,7,3],[12,T,7,3],[14,'',0,0,0,0,'x'],[16,W,12],[17,W,12],[20,T,7,5],[21,W,12],[22,W,12],[23,'',0,8],[25,'',0,0,8],[26,'',0,0,8],[27,'',0,0,8],[30,T,7,5]],
+    'kubickova': [[2,'',0,8],[3,'',0,4],[5,T,7,3],[9,M,7,5],[10,'',0,0,0,0,'Krej.'],[13,T,7,3],[14,W,12],[15,W,12],[16,'',0,0,8],[18,T,7,3],[19,T,7,3],[23,T,7,5],[24,T,7,3],[27,T,7,3],[28,W,12],[29,W,12],[30,'',0,8]],
+    'rezacova': [[2,'',0,8],[3,O,7,3,0,1],[6,O,7,5,0,1],[7,W,12,0,0,1],[8,W,12,0,0,1],[9,'',0,8],[10,'',10,2,0,0,'Slaný'],[12,M,7,3,0,5],[16,W,7,3,0,2],[20,O,7,3,0,4],[21,W,12,0,0,4],[22,W,12,0,0,4],[23,'',0,4,4],[25,M,7,3,0,5],[26,'',0,0,8,0,'x'],[28,'',0,0,0,0,'x'],[30,'',0,6]],
+    'petrasova': [[2,O,7,5,0,1],[3,M,7,3,0,2],[4,'',0,4],[9,M,7,5,0,2],[10,M,7,3,0,2],[12,'',0,4],[13,'',0,8],[17,W,12,0,0,5],[20,O,7,3,0,1],[21,W,12,0,0,1],[22,W,12,0,0,1],[23,'',0,8],[25,'',0,4],[27,O,7,3,0,4],[28,W,12,0,0,4],[29,W,12,0,0,4],[30,'',0,0,8]],
+    'oplustilova': [[1,W,12,0,0,3],[2,'',0,8],[6,T,7,5,0,3],[7,W,12,0,0,3],[8,W,12,0,0,3],[9,'',0,8],[11,O,7,3,0,1],[12,O,7,3,0,1],[17,W,12,0,0,2],[19,'',0,0,6,0,'x'],[20,'',0,0,0,0,'x'],[21,'',0,0,0,0,'x'],[22,'',0,0,0,0,'x'],[23,'',0,0,0,0,'x'],[26,M,7,3,0,5],[28,'',0,0,0,0,'x'],[29,'',0,0,0,0,'x'],[30,'',0,8]],
+    'vichtova': [[2,'',0,4],[3,'',0,0,8],[4,'',0,0,8],[5,'',0,0,8],[6,'',0,0,8],[9,'',0,4],[10,'',0,0,8],[11,'',0,0,8],[12,'',0,0,8],[13,'',0,0,8],[16,'',0,0,8],[18,'',0,0,8],[19,'',0,0,8],[20,'',0,0,8],[23,M,7,5,0,5],[25,'',0,0,8],[27,O,7,3,0,4],[28,W,12,0,0,4],[29,W,12,0,0,4],[30,'',0,2]],
+    'stankova': [[2,'',0,3,0,0,'x'],[3,'',0,0,0,0,'x'],[4,T,7,3,0,3],[5,'',0,0,6],[6,'',0,0,6],[9,M,7,5,0,5],[10,M,7,3,0,5],[16,O,7,3,0,1],[17,W,12,0,0,1],[18,'',0,0,6],[19,'',0,0,6,0,'x'],[20,'',0,0,6,0,'x'],[21,'',0,0,0,0,'x'],[22,'',0,0,0,0,'x'],[23,'',0,0,0,0,'x'],[24,M,7,3,0,5],[25,T,7,3,0,3],[26,T,7,3,0,3],[28,'',0,0,0,0,'x'],[29,'',0,0,0,0,'x'],[30,'',0,3]]
+  };
+  const out = {};
+  for (const [pid, rows] of Object.entries(D)) {
+    out[pid] = {};
+    for (const [d, time, pvvc = 0, ps = 0, nahr = 0, byt = 0, note = ''] of rows) out[pid][d] = { time, pvvc, ps, nahr, byt, note };
+  }
+  return out;
+}
+
+/* ---------- stav ---------- */
+let S = load();
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return { staff: DEFAULT_STAFF, entries: { '2026-11': seedNovember() }, me: null, seeded: true };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Uložení selhalo – plné úložiště?'); } }
+
+const now = new Date();
+const UI = { tab: 'home', y: now.getFullYear(), m: now.getMonth(), view: null, flatDay: null };
+// když aktuální měsíc nemá data, ukaž poslední měsíc s daty
+(function pickMonth() {
+  const k = ymKey(UI.y, UI.m);
+  if (!hasData(k)) {
+    const keys = Object.keys(S.entries).filter(hasData).sort();
+    if (keys.length) { const [y, m] = keys[keys.length - 1].split('-').map(Number); UI.y = y; UI.m = m - 1; }
+  }
+})();
+function hasData(k) { const e = S.entries[k]; return !!e && Object.values(e).some(p => Object.keys(p).length); }
+const person = id => S.staff.find(p => p.id === id);
+const getE = (pid, y, m, d) => S.entries[ymKey(y, m)]?.[pid]?.[d] || null;
+function setE(pid, y, m, d, e) {
+  const k = ymKey(y, m);
+  S.entries[k] ??= {}; S.entries[k][pid] ??= {};
+  if (e) S.entries[k][pid][d] = e; else delete S.entries[k][pid][d];
+  save();
+}
+const isToday = (y, m, d) => y === now.getFullYear() && m === now.getMonth() && d === now.getDate();
+const isCurMonth = () => UI.y === now.getFullYear() && UI.m === now.getMonth();
+const viewedId = () => UI.view || S.me || S.staff[0]?.id;
+
+/* ---------- vykreslení ---------- */
+function render() {
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === UI.tab));
+  const app = $('#app');
+  if (!S.me && UI.tab !== 'more') { app.innerHTML = renderWelcome(); return; }
+  app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, more: renderMore })[UI.tab]();
+  if (UI.tab === 'flats') { const sel = $('.dbtn.sel'); sel && sel.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  if (UI.tab === 'home') { const t = $('.srow.today') || $('.srow:not(.past)'); t && isCurMonth() && t.scrollIntoView({ block: 'center' }); }
+}
+
+function renderWelcome() {
+  return `<header class="top"><div><div class="eyebrow">Dětský domov</div><h1>Směny</h1></div></header>
+  <div class="card"><h2>Kdo jsi?</h2><p class="muted small" style="margin:6px 0 0">Vyber se ze seznamu. Aplikace ti pak ukáže tvoje směny. Změnit to jde kdykoliv ve Více.</p></div>
+  ${peopleList('pickme')}`;
+}
+
+function peopleList(act) {
+  const groups = [1, 2, 3, 4, 5].map(b => ({ t: `Byt ${b}`, p: S.staff.filter(p => p.byt === b) }));
+  groups.push({ t: 'Střídající se', p: S.staff.filter(p => !p.byt) });
+  return groups.filter(g => g.p.length).map(g => `<div class="label">${g.t}</div><div class="list">${
+    g.p.map(p => `<button class="li" data-act="${act}" data-id="${p.id}"><span class="avatar" style="width:36px;height:36px;font-size:13px;background:${p.byt ? 'var(--blue)' : 'var(--teal)'}">${esc(initials(p.name))}</span><span class="grow">${esc(p.name)}</span><span class="muted small">${p.fond} h</span></button>`).join('')
+  }</div>`).join('');
+}
+
+function monthBanner() {
+  if (isCurMonth()) return '';
+  return `<div class="banner"><span>Prohlížíš <b>${MONTHS[UI.m]} ${UI.y}</b></span><button class="btn small" data-act="gotoNow">Na dnešek</button></div>`;
+}
+
+function shiftTitle(e) { const t = fmtTime(e.time); if (t) return t; if (isShift(e)) return e.note || `${fmtH(num(e.pvvc))} h přímá`; const k = kindOf(e); return k === 'S' ? 'Související práce' : k === 'N' ? 'Náhrada' : (e.note === 'x' ? '×' : (e.note || '')); }
+function shiftSub(e, p) {
+  const k = kindOf(e); const parts = [];
+  if (isShift(e)) { parts.push(KIND[k].label); const b = e.byt || p?.byt; if (b) parts.push(`Byt ${b}`); }
+  if (num(e.pvvc) && num(e.ps)) parts.push(`${fmtH(num(e.pvvc))} + ${fmtH(num(e.ps))} h`);
+  else if (!num(e.pvvc) && num(e.ps) && kindOf(e) !== 'S') parts.push(`souvis. ${fmtH(num(e.ps))} h`);
+  if (num(e.nahr)) parts.push(`náhr. ${fmtH(num(e.nahr))} h`);
+  if (e.note && e.note !== 'x' && fmtTime(e.time)) parts.push(e.note);
+  return parts.join(' · ');
+}
+
+function renderHome() {
+  const p = person(S.me), y = UI.y, m = UI.m, n = dim(y, m);
+  const today = isCurMonth() ? now.getDate() : null;
+  let hero = '';
+  if (today) {
+    const e = getE(p.id, y, m, today);
+    const t = e && parseTime(e.time);
+    const h = now.getHours() + now.getMinutes() / 60;
+    let next = null; for (let d = today + 1; d <= n; d++) { const x = getE(p.id, y, m, d); if (isShift(x)) { next = { d, e: x }; break; } }
+    if (isShift(e)) {
+      const running = t && h >= t[0] && h < t[1], done = t && h >= t[1];
+      const pct = t ? Math.max(0, Math.min(100, (h - t[0]) / (t[1] - t[0]) * 100)) : 0;
+      const left = t ? (running ? `Do konce ${dur(t[1] - h)}` : done ? 'Směna skončila' : `Začíná za ${dur(t[0] - h)}`) : '';
+      hero = `<section class="hero" data-act="edit" data-id="${p.id}" data-d="${today}">
+        <div class="when"><span>Dnes · ${DOW_LONG[dowIdx(y, m, today)]} ${today}. ${m + 1}.</span>${running ? '<span class="chip" style="background:var(--amber);color:#1C1B20">TEĎ</span>' : ''}</div>
+        <div class="big">${esc(shiftTitle(e))}</div><div class="sub">${esc(shiftSub(e, p))}</div>
+        ${t ? `<div class="prog"><div style="width:${pct}%"></div></div>` : ''}
+        <div class="foot"><span>${(e.byt || p.byt) ? 'Byt ' + (e.byt || p.byt) : 'Bez bytu'}</span><span>${left}</span></div></section>`;
+    } else {
+      hero = `<section class="hero" style="background:var(--card);border-color:var(--line)">
+        <div class="when"><span style="color:var(--muted)">Dnes · ${DOW_LONG[dowIdx(y, m, today)]} ${today}. ${m + 1}.</span></div>
+        <div class="big" style="font-size:30px">${e ? esc(shiftTitle(e)) : 'Volno'}</div>
+        <div class="sub">${next ? `Další směna: ${DOW_LONG[dowIdx(y, m, next.d)]} ${next.d}. ${m + 1}. · ${esc(fmtTime(next.e.time) || 'služba')}` : 'V tomto měsíci už žádná směna'}</div></section>`;
+    }
+  }
+  // statistiky
+  let hrs = 0, cnt = 0, we = 0;
+  const upto = today || n;
+  for (let d = 1; d <= n; d++) {
+    const e = getE(p.id, y, m, d); if (!e) continue;
+    if (d <= upto) hrs += hoursOf(e);
+    if (isShift(e)) { cnt++; if (dowIdx(y, m, d) >= 5 || isHoliday(y, m, d)) we++; }
+  }
+  const stats = `<div class="stats">
+    <div class="stat"><div class="k">${today ? 'Zatím' : 'Celkem'}</div><div class="v">${fmtH(hrs)} <small>/ ${p.fond} h</small></div></div>
+    <div class="stat"><div class="k">Směn</div><div class="v">${cnt}</div></div>
+    <div class="stat"><div class="k">Víkendy a svátky</div><div class="v">${we}</div></div></div>`;
+  // seznam
+  const rows = [];
+  for (let d = 1; d <= n; d++) {
+    const e = getE(p.id, y, m, d), k = kindOf(e);
+    const tod = isToday(y, m, d);
+    if (!k && !tod) continue;
+    const past = isCurMonth() ? d < now.getDate() : (y < now.getFullYear() || (y === now.getFullYear() && m < now.getMonth()));
+    const di = dowIdx(y, m, d), hol = isHoliday(y, m, d);
+    rows.push(`<button class="srow ${past ? 'past' : ''} ${tod ? 'today' : ''}" data-act="edit" data-id="${p.id}" data-d="${d}">
+      <span class="d"><small style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}">${DOW[di]}</small><b>${d}</b></span>
+      <span class="bar" style="background:${k ? KIND[k].c : 'var(--line)'}"></span>
+      <span class="mid"><span class="t" style="display:block">${e ? esc(shiftTitle(e)) || '—' : 'Volno'}</span><span class="k" style="display:block">${e ? esc(shiftSub(e, p)) : (hol ? 'Státní svátek' : '')}</span></span>
+      <span class="h" style="color:${k ? KIND[k].c : 'var(--muted)'}">${e && hoursOf(e) ? fmtH(hoursOf(e)) + ' h' : ''}</span></button>`);
+  }
+  const empty = !hasData(ymKey(y, m));
+  return `<header class="top"><div><div class="eyebrow">${MONTHS[m]} ${y} · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div><h1>Moje směny</h1></div>
+    <div class="row"><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
+    <button class="avatar" data-act="tab" data-tab="more" aria-label="Profil">${esc(initials(p.name))}</button></div></header>
+    ${monthBanner()}
+    ${empty ? emptyMonth() : `${hero}${stats}<div class="label">Rozpis · ${MONTHS[m]}</div><div class="stack" style="gap:8px">${rows.join('') || '<div class="empty">Tento měsíc nemáš žádné směny.</div>'}</div>`}`;
+}
+function dur(h) { const mm = Math.round(h * 60); const hh = Math.floor(mm / 60), r = mm % 60; return hh ? `${hh} h ${r} min` : `${r} min`; }
+function emptyMonth() {
+  const keys = Object.keys(S.entries).filter(hasData).sort();
+  const last = keys[keys.length - 1];
+  return `<div class="card empty"><b>Na ${MONTHS[UI.m]} ${UI.y} zatím není rozpis</b>Nahraj ho z Excelu, nebo ho vyplň ručně v kalendáři.
+    <div class="actions" style="margin-top:14px"><button class="btn primary" data-act="import">Importovat Excel</button>${last ? `<button class="btn" data-act="gotoYm" data-ym="${last}">Zobrazit ${MONTHS[+last.split('-')[1] - 1]}</button>` : ''}</div></div>`;
+}
+
+function renderMonth() {
+  const id = viewedId(), p = person(id), y = UI.y, m = UI.m, n = dim(y, m);
+  const first = dowIdx(y, m, 1);
+  let cells = '';
+  for (let i = 0; i < first; i++) cells += '<div class="cell empty"></div>';
+  let pv = 0, ps = 0, na = 0;
+  for (let d = 1; d <= n; d++) {
+    const e = getE(id, y, m, d), k = kindOf(e);
+    pv += num(e?.pvvc); ps += num(e?.ps); na += num(e?.nahr);
+    const cls = [isHoliday(y, m, d) ? 'hol' : dowIdx(y, m, d) >= 5 ? 'we' : '', isToday(y, m, d) ? 'today' : ''].join(' ');
+    cells += `<button class="cell ${cls}" data-act="edit" data-id="${id}" data-d="${d}" aria-label="${d}. ${MONTHS_GEN[m]}"><span class="n">${d}</span><span class="tag" style="background:${k ? KIND[k].c : 'transparent'}">${k && k !== 'X' ? k : (e?.note === 'x' ? '×' : '')}</span></button>`;
+  }
+  const total = pv + ps + na, fond = p.fond;
+  const hol = [...Array(n)].filter((_, i) => isHoliday(y, m, i + 1) && dowIdx(y, m, i + 1) < 5).length;
+  const over = total - fond;
+  const pct = v => total ? (v / Math.max(total, fond) * 100).toFixed(1) : 0;
+  return `<div class="mhead">
+      <button class="iconbtn" data-act="mprev" aria-label="Předchozí měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="c"><h1>${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</h1>
+        <button class="personbtn" data-act="pickview">${esc(p.name)} · ${p.byt ? 'Byt ' + p.byt : 'střídá'} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+      <button class="iconbtn" data-act="mnext" aria-label="Další měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="wd">${DOW.map((d, i) => `<span style="${i >= 5 ? 'color:var(--wkendTxt)' : ''}">${d}</span>`).join('')}</div>
+    <div class="grid">${cells}</div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>O odpolední</span><span><i style="background:var(--amber)"></i>V celodenní</span><span><i style="background:var(--violet)"></i>S související</span><span><i style="background:var(--pink)"></i>N náhrada</span></div>
+    <section class="card stack">
+      <div class="row" style="justify-content:space-between;align-items:baseline"><h2>Výkaz za měsíc</h2><span class="muted" style="font-size:13px">Fond ${fond}${hol ? ' + ' + hol * 8 : ''} h</span></div>
+      <div class="stackbar"><div style="width:${pct(pv)}%;background:var(--blue)"></div><div style="width:${pct(ps)}%;background:var(--violet)"></div><div style="width:${pct(na)}%;background:var(--pink)"></div></div>
+      <div class="g3"><div><div class="k">Přímá (PVVČ)</div><div class="v">${fmtH(pv)} h</div></div><div><div class="k">Související</div><div class="v">${fmtH(ps)} h</div></div><div><div class="k">Náhrady</div><div class="v">${fmtH(na)} h</div></div></div>
+      <div class="sumline"><span>Celkem <b>${fmtH(total)} / ${fond} h</b></span><span style="font-weight:700;color:${over > 0 ? 'var(--amber)' : over < 0 ? 'var(--pink)' : 'var(--green)'}">${over > 0 ? 'Přesčasy ' + fmtH(over) + ' h' : over < 0 ? 'Chybí ' + fmtH(-over) + ' h' : 'Přesčasy 0 h'}</span></div>
+    </section>`;
+}
+
+const AX0 = 8, AX1 = 22;
+function renderFlats() {
+  const y = UI.y, m = UI.m, n = dim(y, m);
+  let d = UI.flatDay && UI.flatDay <= n ? UI.flatDay : (isCurMonth() ? now.getDate() : 1);
+  UI.flatDay = d;
+  const strip = [...Array(n)].map((_, i) => {
+    const dd = i + 1, di = dowIdx(y, m, dd), miss = flatsFor(y, m, dd).missing.length > 0 && hasData(ymKey(y, m));
+    const cls = dd === d ? 'sel' : isHoliday(y, m, dd) ? 'hol' : di >= 5 ? 'we' : '';
+    return `<button class="dbtn ${cls}" data-act="fday" data-d="${dd}"><small>${DOW[di]}</small><b>${dd}</b>${miss ? '<span class="dot"></span>' : ''}</button>`;
+  }).join('');
+  const F = flatsFor(y, m, d);
+  const status = !hasData(ymKey(y, m)) ? '' : F.missing.length
+    ? `<span class="chip" style="background:var(--red);color:#1C1B20">Neobsazeno: ${F.missing.map(b => 'Byt ' + b).join(', ')}</span>`
+    : `<span class="chip" style="background:var(--green);color:#1C1B20">Všech 5 bytů obsazeno</span>`;
+  const pos = h => ((Math.max(AX0, Math.min(AX1, h)) - AX0) / (AX1 - AX0) * 100);
+  const bar = (it) => {
+    const t = parseTime(it.e.time) || [AX0, AX0 + (num(it.e.pvvc) || 8)];
+    const col = it.p.byt ? 'var(--blue)' : 'var(--teal)';
+    return `<button class="track" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(it.p.name)}"><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${esc(it.p.name)}<span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span></button>`;
+  };
+  const cards = [1, 2, 3, 4, 5].map(b => {
+    const staff = S.staff.filter(p => p.byt === b).map(p => p.name).join(', ');
+    const items = F.byFlat[b];
+    return `<div class="flat ${items.length ? '' : 'missing'}"><div class="fh"><b>Byt ${b}</b><span>${esc(staff)}</span></div>
+      ${items.length ? items.map(bar).join('') : '<div class="small" style="color:#FF9A9A;padding:6px 0">Nikdo ve službě</div>'}</div>`;
+  }).join('') + (F.unassigned.length ? `<div class="flat"><div class="fh"><b>Bez bytu</b><span>střídající bez přiřazení</span></div>${F.unassigned.map(bar).join('')}</div>` : '');
+  const isT = isToday(y, m, d), h = now.getHours() + now.getMinutes() / 60;
+  const nowLine = isT && h >= AX0 && h <= AX1 ? `<div class="nowline" style="left:calc(12px + (100% - 24px) * ${(pos(h) / 100).toFixed(4)})"></div>` : '';
+  const off = F.off.map(o => `${esc(o.p.name)}${o.lbl ? ` <span style="color:${o.c}">${esc(o.lbl)}</span>` : ''}`).join(' · ');
+  const ticks = [8, 11, 14, 17, 20].map(t => `<span style="left:${pos(t)}%">${t}</span>`).join('');
+  return `<header class="top"><div><div class="eyebrow">Dětský domov · 5 bytů</div><h1>Kdo slouží</h1></div>
+    <div class="row"><button class="iconbtn" data-act="mprev" aria-label="Předchozí měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="iconbtn" data-act="mnext" aria-label="Další měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></header>
+    ${monthBanner()}
+    <div class="daystrip">${strip}</div>
+    <div class="row" style="justify-content:space-between;margin:10px 2px 8px;flex-wrap:wrap"><h2>${DOW_LONG[dowIdx(y, m, d)][0].toUpperCase() + DOW_LONG[dowIdx(y, m, d)].slice(1)} ${d}. ${MONTHS_GEN[m]}${isHoliday(y, m, d) ? ' · svátek' : ''}</h2>${status}</div>
+    ${hasData(ymKey(y, m)) ? `
+    <div class="legend" style="margin:0 2px 8px"><span><i style="background:var(--blue)"></i>stálý vychovatel</span><span><i style="background:var(--teal)"></i>střídá</span>${isT ? '<span><i style="background:var(--amber);width:2px"></i>teď</span>' : ''}</div>
+    <div class="axis">${ticks}</div>
+    <div class="flats">${cards}${nowLine}</div>
+    ${off ? `<div class="card small" style="margin-top:10px;line-height:1.55;color:var(--soft)"><b style="color:var(--text)">Mimo byty:</b> ${off}</div>` : ''}` : emptyMonth()}`;
+}
+function flatsFor(y, m, d) {
+  const byFlat = { 1: [], 2: [], 3: [], 4: [], 5: [] }, unassigned = [], off = [];
+  for (const p of S.staff) {
+    const e = getE(p.id, y, m, d);
+    if (isShift(e)) {
+      const b = num(e.byt) || p.byt;
+      if (b >= 1 && b <= 5) byFlat[b].push({ p, e }); else unassigned.push({ p, e });
+    } else {
+      const k = kindOf(e);
+      off.push({ p, lbl: k === 'N' ? 'náhrada' : k === 'S' ? `souvis. ${fmtH(num(e.ps))} h` : e?.note && e.note !== 'x' ? e.note : 'volno', c: k ? KIND[k].c : 'var(--muted)' });
+    }
+  }
+  Object.values(byFlat).forEach(a => a.sort((a, b) => (parseTime(a.e.time)?.[0] ?? 0) - (parseTime(b.e.time)?.[0] ?? 0)));
+  const missing = [1, 2, 3, 4, 5].filter(b => !byFlat[b].length);
+  return { byFlat, unassigned, off, missing };
+}
+
+function renderMore() {
+  const me = person(S.me);
+  return `<header class="top"><div><div class="eyebrow">Nastavení</div><h1>Více</h1></div></header>
+    <div class="list">
+      <button class="li" data-act="pickme_open"><span class="avatar" style="width:40px;height:40px">${esc(initials(me?.name))}</span><span class="grow">${me ? esc(me.name) : 'Nevybráno'}<div class="sub">Kdo jsem · ${me ? (me.byt ? 'Byt ' + me.byt : 'střídá') : 'vyber se'}</div></span><span class="muted">›</span></button>
+    </div>
+    <div class="label">Data</div>
+    <div class="list">
+      <button class="li" data-act="import"><span class="grow">Importovat rozpis z Excelu<div class="sub">Soubor .xlsx z kanceláře, list po listu</div></span><span class="muted">›</span></button>
+      <button class="li" data-act="people"><span class="grow">Lidé a byty<div class="sub">${S.staff.length} vychovatelů · přiřazení k bytům, fond</div></span><span class="muted">›</span></button>
+      <button class="li" data-act="exportJson"><span class="grow">Uložit zálohu<div class="sub">Stáhne soubor .json se vším</div></span><span class="muted">›</span></button>
+      <button class="li" data-act="importJson"><span class="grow">Obnovit ze zálohy</span><span class="muted">›</span></button>
+      <button class="li" data-act="reset"><span class="grow" style="color:#FF9A9A">Smazat vše a začít znovu</span></button>
+    </div>
+    <div class="label">Novinky</div>
+    <div class="card cl">${CHANGELOG.map(c => `<h4>Verze ${c.v} · ${c.date}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</div>
+    <div class="ver">Směny DD · verze ${VERSION} · data jen v tomto zařízení</div>`;
+}
+
+/* ---------- spodní panely ---------- */
+function openSheet(html, onMount) {
+  $('#sheetRoot').innerHTML = `<div class="scrim" data-act="closeScrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
+  onMount && onMount($('#sheetRoot .sheet'));
+}
+const closeSheet = () => { $('#sheetRoot').innerHTML = ''; };
+
+function openEdit(pid, d) {
+  const p = person(pid), y = UI.y, m = UI.m, e = getE(pid, y, m, d) || {};
+  openSheet(`<div class="eyebrow">${esc(p.name)} · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div>
+    <h3>${DOW_LONG[dowIdx(y, m, d)]} ${d}. ${MONTHS_GEN[m]} ${y}${isHoliday(y, m, d) ? ' · svátek' : ''}</h3>
+    <div class="presets">${PRESETS.map((x, i) => `<button data-preset="${i}">${x.l}</button>`).join('')}</div>
+    <div class="field"><label for="fTime">Pracovní doba (např. 12.30-22.00)</label><input id="fTime" value="${esc(e.time || '')}" inputmode="decimal" autocomplete="off"></div>
+    <div class="g3f">
+      <div class="field"><label for="fPv">PVVČ (h)</label><input id="fPv" type="number" step="0.5" inputmode="decimal" value="${num(e.pvvc) || ''}"></div>
+      <div class="field"><label for="fPs">PS (h)</label><input id="fPs" type="number" step="0.5" inputmode="decimal" value="${num(e.ps) || ''}"></div>
+      <div class="field"><label for="fNa">Náhrada (h)</label><input id="fNa" type="number" step="0.5" inputmode="decimal" value="${num(e.nahr) || ''}"></div>
+    </div>
+    <div class="field"><label for="fByt">Byt${p.byt ? ' (stálý: Byt ' + p.byt + ')' : ''}</label><select id="fByt"><option value="0">${p.byt ? 'Svůj byt' : '— nepřiřazeno —'}</option>${[1, 2, 3, 4, 5].map(b => `<option value="${b}" ${num(e.byt) === b ? 'selected' : ''}>Byt ${b}</option>`).join('')}</select></div>
+    <div class="field"><label for="fNote">Poznámka (školení, Krej., ×…)</label><input id="fNote" value="${esc(e.note || '')}" autocomplete="off"></div>
+    <div class="actions"><button class="btn danger" data-act="delDay">Smazat den</button><button class="btn primary" data-act="saveDay">Uložit</button></div>`,
+    sh => {
+      sh.dataset.pid = pid; sh.dataset.d = d;
+      sh.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
+        const x = PRESETS[+b.dataset.preset];
+        if (x.clear) { ['fTime', 'fPv', 'fPs', 'fNa', 'fNote'].forEach(i => sh.querySelector('#' + i).value = ''); return; }
+        sh.querySelector('#fTime').value = x.time; sh.querySelector('#fPv').value = x.pvvc || ''; sh.querySelector('#fPs').value = x.ps || ''; sh.querySelector('#fNa').value = x.nahr || '';
+      });
+    });
+}
+function saveDay(del) {
+  const sh = $('#sheetRoot .sheet'), pid = sh.dataset.pid, d = +sh.dataset.d;
+  if (del) { setE(pid, UI.y, UI.m, d, null); closeSheet(); render(); toast('Den smazán'); return; }
+  const v = id => sh.querySelector('#' + id).value.trim();
+  const e = { time: v('fTime'), pvvc: num(v('fPv')), ps: num(v('fPs')), nahr: num(v('fNa')), byt: num(v('fByt')), note: v('fNote') };
+  const empty = !e.time && !e.pvvc && !e.ps && !e.nahr && !e.note;
+  setE(pid, UI.y, UI.m, d, empty ? null : e);
+  closeSheet(); render(); toast('Uloženo');
+}
+
+function openPicker(act, title) { openSheet(`<h3>${title}</h3>${peopleList(act)}`); }
+
+function openPeople() {
+  openSheet(`<h3>Lidé a byty</h3><p class="muted small" style="margin:4px 0 10px">Byt 0 = střídá se. Fond je měsíční fond pracovní doby.</p>
+    <div class="stack" id="pplRows">${S.staff.map(p => `<div class="card row" style="padding:10px" data-pid="${p.id}">
+      <input aria-label="Jméno" value="${esc(p.name)}" data-f="name" style="flex:1;min-width:0;background:none;border:0;font-weight:600;font-size:16px">
+      <select aria-label="Byt" data-f="byt" style="background:var(--card2);border:0;border-radius:10px;padding:8px;min-height:40px">${[0, 1, 2, 3, 4, 5].map(b => `<option value="${b}" ${p.byt === b ? 'selected' : ''}>${b ? 'Byt ' + b : 'Střídá'}</option>`).join('')}</select>
+      <input aria-label="Fond" type="number" value="${p.fond}" data-f="fond" style="width:62px;background:var(--card2);border:0;border-radius:10px;padding:8px;min-height:40px">
+    </div>`).join('')}</div>
+    <div class="actions"><button class="btn" data-act="addPerson">Přidat člověka</button><button class="btn primary" data-act="savePeople">Uložit</button></div>`);
+}
+function savePeople() {
+  document.querySelectorAll('#pplRows [data-pid]').forEach(row => {
+    const p = person(row.dataset.pid); if (!p) return;
+    const nm = row.querySelector('[data-f=name]').value.trim();
+    if (nm) p.name = nm;
+    p.byt = +row.querySelector('[data-f=byt]').value; p.fond = num(row.querySelector('[data-f=fond]').value) || 160;
+  });
+  save(); closeSheet(); render(); toast('Uloženo');
+}
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg) {
+  clearTimeout(toastT); let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.remove('hidden'); toastT = setTimeout(() => t.classList.add('hidden'), 2200);
+}
+
+/* =========================================================
+   Import .xlsx – bez knihoven (zip + XML ručně)
+   ========================================================= */
+async function unzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  if (u8[0] === 0xD0 && u8[1] === 0xCF) throw new Error('XLS');
+  if (!(u8[0] === 0x50 && u8[1] === 0x4B)) throw new Error('NOZIP');
+  let i = u8.length - 22;
+  while (i >= 0 && dv.getUint32(i, true) !== 0x06054b50) i--;
+  if (i < 0) throw new Error('NOZIP');
+  const count = dv.getUint16(i + 10, true); let p = dv.getUint32(i + 16, true);
+  const files = {}, td = new TextDecoder();
+  for (let k = 0; k < count; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    files[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { method, csize, lho };
+    p += 46 + nl + el + cl;
+  }
+  return async name => {
+    const f = files[name]; if (!f) return null;
+    const start = f.lho + 30 + dv.getUint16(f.lho + 26, true) + dv.getUint16(f.lho + 28, true);
+    const data = u8.subarray(start, start + f.csize);
+    if (f.method === 0) return td.decode(data);
+    const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(ds).text();
+  };
+}
+const xmlDec = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16))).replace(/&amp;/g, '&');
+const allT = s => { let out = '', re = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, m; while ((m = re.exec(s))) out += m[1]; return xmlDec(out); };
+const colIdx = letters => [...letters].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0);
+
+async function readXlsx(buf) {
+  const get = await unzip(buf);
+  const wb = await get('xl/workbook.xml'); if (!wb) throw new Error('NOZIP');
+  const rels = await get('xl/_rels/workbook.xml.rels') || '';
+  const relMap = {}; for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) { const id = m[0].match(/Id="([^"]+)"/)?.[1], t = m[0].match(/Target="([^"]+)"/)?.[1]; if (id && t) relMap[id] = t.replace(/^\/?xl\//, '').replace(/^\//, ''); }
+  const ssx = await get('xl/sharedStrings.xml') || '';
+  const shared = [...ssx.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => allT(m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g, '')));
+  const sheets = [];
+  for (const m of wb.matchAll(/<sheet\b[^>]*\/?>/g)) {
+    const name = xmlDec(m[0].match(/name="([^"]*)"/)?.[1] || '');
+    const rid = m[0].match(/r:id="([^"]+)"/)?.[1] || m[0].match(/\bid="([^"]+)"/)?.[1];
+    const target = relMap[rid]; if (!target) continue;
+    const xml = await get('xl/' + target); if (!xml) continue;
+    const cells = new Map();
+    for (const c of xml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const attrs = c[1], body = c[2] || '';
+      const ref = attrs.match(/\br="([A-Z]+)(\d+)"/); if (!ref) continue;
+      const t = attrs.match(/\bt="([^"]+)"/)?.[1];
+      let v;
+      if (t === 'inlineStr') v = allT(body);
+      else { const vv = body.match(/<v>([\s\S]*?)<\/v>/)?.[1]; if (vv == null) continue; v = t === 's' ? shared[+vv] : t === 'str' || t === 'e' ? xmlDec(vv) : t === 'b' ? vv : (isFinite(+vv) ? +vv : xmlDec(vv)); }
+      if (v === '' || v == null) continue;
+      cells.set(`${+ref[2]}:${colIdx(ref[1])}`, v);
+    }
+    sheets.push({ name, cells });
+  }
+  return sheets;
+}
+
+const STOP = new Set(['fond', 'vykazuje', 'ok', 'odprac', 'nahrady', 'celkem', 'primo', 'prima', 'prescasy', 'praci', ...MONTHS.map(norm)]);
+function parseSheet(sh) {
+  const at = (r, c) => sh.cells.get(`${r}:${c}`);
+  const found = [];
+  const known = new Map(S.staff.map(p => [norm(p.name), p]));
+  let month = null;
+  // jména v horních řádcích
+  for (const [k, v] of sh.cells) {
+    const [r, c] = k.split(':').map(Number);
+    if (r > 6 || typeof v !== 'string') continue;
+    const n = norm(v);
+    const mi = MONTHS.map(norm).indexOf(n); if (mi >= 0) month = mi;
+    if (STOP.has(n)) continue;
+    if (known.has(n) || /^[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][a-záčďéěíňóřšťúůýž]{2,}$/.test(v.trim())) found.push({ r, c, name: v.trim(), p: known.get(n) || null });
+  }
+  const blocks = [];
+  for (const f of found) {
+    // hlavička "prac. doba" nejblíž vlevo (nebo pod) od jména
+    let best = null;
+    for (const [k, v] of sh.cells) {
+      const [r, c] = k.split(':').map(Number);
+      if (r < f.r || r > f.r + 3 || typeof v !== 'string' || !/prac/i.test(v)) continue;
+      const dist = c <= f.c ? f.c - c : 100 + (c - f.c);
+      if (c > f.c + 2) continue;
+      if (!best || dist < best.dist) best = { r, c, dist };
+    }
+    if (!best || best.dist > 8) continue;
+    const hr = best.r, tc = best.c;
+    const col = { time: tc, brk: tc + 1, pvvc: tc + 2, ps: tc + 3, nahr: tc + 4, byt: tc + 5 };
+    for (let c = tc + 1; c <= tc + 7; c++) for (let r = hr - 1; r <= hr + 1; r++) {
+      const v = at(r, c); if (typeof v !== 'string') continue; const n = norm(v).replace(/[^a-z]/g, '');
+      if (/^prest/.test(n)) col.brk = c; else if (/^pvv/.test(n)) col.pvvc = c; else if (n === 'ps') col.ps = c; else if (/^nahr/.test(n)) col.nahr = c; else if (/^(sk|rs|np|byt)$/.test(n) && !col.bytSet) { col.byt = c; col.bytSet = true; }
+    }
+    // sloupec dní = vlevo od doby
+    let dc = null;
+    for (const cand of [tc - 1, tc - 2]) { let hits = 0; for (let r = hr + 1; r <= hr + 35; r++) if (typeof at(r, cand) === 'number') hits++; if (hits >= 20) { dc = cand; break; } }
+    if (dc == null) continue;
+    if (blocks.some(b => b.dc === dc)) continue;
+    const days = {};
+    for (let r = hr + 1; r <= hr + 40; r++) {
+      const dv = at(r, dc); if (typeof dv !== 'number' || dv < 1 || dv > 31 || dv !== Math.floor(dv)) continue;
+      const tv = at(r, col.time), bv = at(r, col.brk);
+      const e = { time: '', pvvc: num(at(r, col.pvvc)), ps: num(at(r, col.ps)), nahr: num(at(r, col.nahr)), byt: 0, note: '' };
+      const tstr = tv == null ? '' : String(tv).trim();
+      const tm = tstr.match(/(\d{1,2})[.:](\d{2})\s*[-–]\s*(\d{1,2})[.:](\d{2})/);
+      if (tm) e.time = `${tm[1].padStart(2, '0')}.${tm[2]}-${tm[3].padStart(2, '0')}.${tm[4]}`; else if (tstr) e.note = tstr;
+      if (bv != null && String(bv).trim().toLowerCase() === 'x') e.note = e.note ? e.note + ' ×' : 'x';
+      const bt = parseInt(String(at(r, col.byt) ?? '').replace(/\D/g, ''), 10); if (bt >= 1 && bt <= 5) e.byt = bt;
+      if (e.time || e.pvvc || e.ps || e.nahr || e.note) days[dv] = e;
+    }
+    blocks.push({ name: f.name, p: f.p, dc, days });
+  }
+  return { month, blocks };
+}
+
+let pendingImport = null;
+async function handleXlsx(file) {
+  let sheets;
+  try { sheets = await readXlsx(await file.arrayBuffer()); }
+  catch (e) {
+    toast(e.message === 'XLS' ? 'Starý formát .xls – v Excelu ulož jako .xlsx' : 'Soubor se nepodařilo přečíst');
+    return;
+  }
+  const parsed = sheets.map(s => ({ sheet: s.name, ...parseSheet(s) })).filter(s => s.blocks.length);
+  if (!parsed.length) { toast('V souboru jsem nenašel žádný rozpis'); return; }
+  const mo = parsed.find(p => p.month != null)?.month ?? UI.m;
+  const yr = (file.name.match(/20\d\d/) || [])[0] || UI.y;
+  pendingImport = parsed;
+  const lines = parsed.map(s => `List „${s.sheet}“: ` + s.blocks.map(b => `${b.name}${b.p ? '' : ' (nový)'} ${Object.keys(b.days).length} dní`).join(', '));
+  openSheet(`<h3>Import z Excelu</h3><p class="muted small" style="margin:4px 0 10px">${esc(file.name)}</p>
+    <div class="field"><label for="impMonth">Měsíc rozpisu</label><input id="impMonth" type="month" value="${yr}-${String(mo + 1).padStart(2, '0')}"></div>
+    <div class="report">${esc(lines.join('\n'))}</div>
+    <p class="muted small">Import přepíše rozpis těchto lidí ve vybraném měsíci. Noví lidé se přidají jako střídající se.</p>
+    <div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn primary" data-act="doImport">Importovat</button></div>`);
+}
+function doImport() {
+  const [y, m] = $('#impMonth').value.split('-').map(Number);
+  if (!y || !m) { toast('Vyber měsíc'); return; }
+  const k = ymKey(y, m - 1); S.entries[k] ??= {};
+  let people = 0, days = 0;
+  for (const s of pendingImport) for (const b of s.blocks) {
+    let p = b.p;
+    if (!p) { p = { id: slug(b.name), name: b.name, byt: 0, fond: 160 }; if (!person(p.id)) S.staff.push(p); else p = person(p.id); }
+    S.entries[k][p.id] = b.days; people++; days += Object.keys(b.days).length;
+  }
+  save(); pendingImport = null; UI.y = y; UI.m = m - 1; closeSheet(); render();
+  toast(`Importováno: ${people} lidí, ${days} dní`);
+}
+
+/* ---------- záloha ---------- */
+function exportJson() {
+  const blob = new Blob([JSON.stringify({ app: 'smeny-dd', version: VERSION, data: S }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `smeny-dd-zaloha-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function importJson(file) {
+  try {
+    const j = JSON.parse(await file.text()); const d = j.data || j;
+    if (!d.staff || !d.entries) throw 0;
+    S = d; save(); render(); toast('Záloha obnovena');
+  } catch (e) { toast('Neplatný soubor zálohy'); }
+}
+
+/* ---------- události ---------- */
+document.addEventListener('click', ev => {
+  const tab = ev.target.closest('nav.tabs button');
+  if (tab) { UI.tab = tab.dataset.tab; UI.view = null; render(); window.scrollTo(0, 0); return; }
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const a = el.dataset.act;
+  if (a === 'closeScrim') { if (ev.target === el) closeSheet(); return; }
+  switch (a) {
+    case 'tab': UI.tab = el.dataset.tab; render(); window.scrollTo(0, 0); break;
+    case 'pickme': S.me = el.dataset.id; save(); closeSheet(); render(); break;
+    case 'pickme_open': openPicker('pickme', 'Kdo jsem'); break;
+    case 'pickview': openPicker('setview', 'Zobrazit rozpis'); break;
+    case 'setview': UI.view = el.dataset.id; closeSheet(); render(); break;
+    case 'edit': openEdit(el.dataset.id, +el.dataset.d); break;
+    case 'saveDay': saveDay(false); break;
+    case 'delDay': saveDay(true); break;
+    case 'mprev': if (--UI.m < 0) { UI.m = 11; UI.y--; } UI.flatDay = 1; render(); break;
+    case 'mnext': if (++UI.m > 11) { UI.m = 0; UI.y++; } UI.flatDay = 1; render(); break;
+    case 'gotoNow': UI.y = now.getFullYear(); UI.m = now.getMonth(); UI.flatDay = null; render(); break;
+    case 'gotoYm': { const [y, m] = el.dataset.ym.split('-').map(Number); UI.y = y; UI.m = m - 1; UI.flatDay = null; render(); break; }
+    case 'fday': UI.flatDay = +el.dataset.d; render(); break;
+    case 'import': $('#fileXlsx').click(); break;
+    case 'doImport': doImport(); break;
+    case 'people': openPeople(); break;
+    case 'savePeople': savePeople(); break;
+    case 'addPerson': { const nm = prompt('Příjmení nového vychovatele:'); if (nm && nm.trim()) { const id = slug(nm); if (!person(id)) S.staff.push({ id, name: nm.trim(), byt: 0, fond: 160 }); save(); openPeople(); } break; }
+    case 'exportJson': exportJson(); break;
+    case 'importJson': $('#fileJson').click(); break;
+    case 'reset': if (confirm('Opravdu smazat všechna data v tomto zařízení?')) { localStorage.removeItem(KEY); S = load(); S.me = null; save(); UI.tab = 'home'; render(); } break;
+    case 'close': closeSheet(); break;
+  }
+});
+$('#fileXlsx').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; f && handleXlsx(f); });
+$('#fileJson').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; f && importJson(f); });
+
+render();
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
