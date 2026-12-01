@@ -178,6 +178,15 @@ h2{margin:0;font-size:16px;font-weight:700}
 .ystack{width:100%;display:flex;flex-direction:column;border-radius:5px;overflow:hidden;min-height:2px;background:var(--card2)}.ystack i{display:block}
 .ytab{width:100%;border-collapse:collapse;font-size:13px}.ytab th{text-align:left;color:var(--muted);font-weight:600;padding:6px 4px}.ytab td{padding:7px 4px;border-top:1px solid var(--line)}
 details.cl summary{font-weight:700;cursor:pointer;list-style:none;min-height:24px}details.cl summary::after{content:' ›';color:var(--muted)}
+.bell{position:relative}.bell .nbadge{top:-4px;left:auto;right:-4px}
+.evstatus{border-radius:12px;padding:9px 12px;font-size:13px;font-weight:700;margin:10px 0 0}
+.evstatus.open{background:color-mix(in srgb, var(--amber) 16%, transparent);color:var(--amber)}
+.evstatus.ok{background:color-mix(in srgb, var(--green) 16%, transparent);color:var(--green)}
+.typechips.ro button:not(.on){opacity:.45}
+.field input:disabled,.field select:disabled{opacity:1;color:var(--text);-webkit-text-fill-color:var(--text)}
+.notif{display:flex;align-items:center;gap:12px;background:var(--card);border:0;border-radius:16px;padding:10px 12px;width:100%;text-align:left;min-height:58px;font-size:14px}
+.notif .grow{flex:1;display:flex;flex-direction:column;gap:2px}.notif .sub{font-size:11px;color:var(--muted)}
+.notif.unread{background:#2E2D35;font-weight:600}.udot{width:9px;height:9px;border-radius:5px;background:var(--red);flex:none}
 .track.empty{border:1px solid #6A3035;background:#2C2124}
 .flats .track{height:52px;border-radius:14px;background:var(--card)}
 .flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
@@ -244,8 +253,14 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.13';
+const VERSION = '1.14';
 const CHANGELOG = [
+  { v: '1.14', date: '1. 12. 2026', items: [
+    'Nová akce: výchozí „Odeslat vychovatelům“ – tlačítko Odeslat, akce čeká, kdo ji vezme',
+    'Oznámení: zvoneček s počtem nepřečtených, po otevření detail akce s tlačítkem Beru',
+    'Odznak s počtem na ikoně aplikace (po povolení oznámení v Profilu)',
+    'Oznámení i u výměn (žádost, souhlas, odmítnutí)'
+  ]},
   { v: '1.13', date: '1. 12. 2026', items: [
     'Směny: nad nejbližší službou jsou zašedlé minulé služby – stačí posunout nahoru',
     'Směny: odstraněn nadpis „Nadcházející služby“'
@@ -454,6 +469,7 @@ const eventsOn = (y, m, d, byt) => (S.events || []).filter(ev => ev.date === dKe
 function bytOf(pid, y, m, d) { const p = person(pid), e = getE(pid, y, m, d); if (isShift(e)) return num(e.byt) || p.byt || 0; return 0; }
 function escortOf(ev) {
   if (ev.with) return person(ev.with)?.name || '';
+  if (ev.status === 'open' || ev.status === 'set') return '';
   const [y, m, d] = ev.date.split('-').map(Number); const hh = +ev.time.slice(0, 2) + +ev.time.slice(3) / 60;
   const on = flatsFor(y, m - 1, d).byFlat[ev.byt] || [];
   const hit = on.find(it => { const t = parseTime(it.e.time); return !t || (hh >= t[0] && hh < t[1]); }) || on[0];
@@ -465,37 +481,103 @@ function evCard(ev, showDate) {
   return `<button class="evcard" data-act="openEvent" data-ev="${ev.id}">
     <span class="evic" style="background:${T.c}">${evIcon(ev.type)}</span>
     <span class="grow"><b>${T.l} · ${esc(ev.child)}</b><span class="sub">${showDate ? `${DOW[dowIdx(y, m - 1, d)]} ${d}. ${m}. · ` : ''}${ev.time} · Byt ${ev.byt}${ev.place ? ' · ' + esc(ev.place) : ''}</span></span>
-    <span class="evwith">${esc_ ? `<small>doprovod</small>${esc(esc_)}` : '<small style="color:#FF9A9A">bez doprovodu</small>'}</span></button>`;
+    <span class="evwith">${ev.status === 'open' ? '<span class="chip" style="background:color-mix(in srgb, var(--amber) 20%, transparent);color:var(--amber)">Hledá doprovod</span>' : esc_ ? `<small>doprovod</small>${esc(esc_)}` : '<small style="color:#FF9A9A">bez doprovodu</small>'}</span></button>`;
 }
 function evChips(list) { return list.map(ev => `<span class="evchip" style="--c:${(EVT[ev.type] || EVT.jine).c}">${evIcon(ev.type, 13)}${ev.time} ${(EVT[ev.type] || EVT.jine).l} · ${esc(ev.child)}</span>`).join(''); }
 
 function openEventForm(id, pre = {}) {
-  const ev = (S.events || []).find(x => x.id === id) || { id: '', type: pre.type || 'zubar', date: pre.date || dKey(now.getFullYear(), now.getMonth(), now.getDate()), time: pre.time || '15:00', child: '', byt: pre.byt || 1, place: '', note: '', with: '' };
-  const staff = S.staff.map(p => `<option value="${p.id}" ${ev.with === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-  openSheet(`<h3>${ev.id ? 'Upravit akci' : 'Nová akce'}</h3>
-    <div class="typechips">${Object.entries(EVT).map(([k, T]) => `<button type="button" data-type="${k}" class="${ev.type === k ? 'on' : ''}" style="--c:${T.c}">${evIcon(k, 16)}${T.l}</button>`).join('')}</div>
-    <div class="field"><label for="evChild">Dítě</label><input id="evChild" value="${esc(ev.child)}" placeholder="Jméno dítěte" autocomplete="off"></div>
-    <div class="g3f" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)"><div class="field"><label for="evDate">Datum</label><input id="evDate" type="date" value="${ev.date}"></div><div class="field"><label for="evTime">Čas</label><input id="evTime" type="time" value="${ev.time}"></div></div>
-    <div class="field"><label>Byt</label><div class="bytchips">${[1, 2, 3, 4, 5].map(b => `<button type="button" data-byt="${b}" class="${ev.byt === b ? 'on' : ''}">${b}</button>`).join('')}</div></div>
-    <div class="field"><label for="evWith">Doprovod</label><select id="evWith"><option value="">Automaticky – kdo je na bytě ve službě</option>${staff}</select></div>
-    <div class="field"><label for="evPlace">Místo</label><input id="evPlace" value="${esc(ev.place)}" placeholder="Ordinace, adresa…" autocomplete="off"></div>
-    <div class="field"><label for="evNote">Poznámka</label><input id="evNote" value="${esc(ev.note)}" placeholder="Vzít kartičku pojišťovny…" autocomplete="off"></div>
-    <div class="actions">${ev.id ? '<button class="btn danger" data-act="delEvent">Smazat</button>' : '<button class="btn" data-act="close">Zrušit</button>'}<button class="btn primary" data-act="saveEvent">Uložit akci</button></div>`,
+  const found = (S.events || []).find(x => x.id === id);
+  const ev = found || { id: '', type: pre.type || 'zubar', date: pre.date || dKey(now.getFullYear(), now.getMonth(), now.getDate()), time: pre.time || '15:00', child: '', byt: pre.byt || 1, place: '', note: '', with: '__send' };
+  const canEdit = !found || found.by === S.me || isAdmin();
+  const open = found && found.status === 'open';
+  const wv = found ? (open ? '__send' : ev.with) : '__send';
+  const staff = S.staff.map(p => `<option value="${p.id}" ${wv === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  const dis = canEdit ? '' : 'disabled';
+  const by = found?.by ? person(found.by)?.name : '';
+  const takeBtn = open && found.by !== S.me ? '<button class="btn primary" data-act="takeEvent">Beru</button>' : '';
+  const status = found ? (open ? `<div class="evstatus open">Hledá se doprovod${by ? ' · zadal(a) ' + esc(by) : ''}</div>` : escortOf(found) ? `<div class="evstatus ok">Doprovod: ${esc(escortOf(found))}</div>` : '') : '';
+  const actions = canEdit
+    ? `<div class="actions">${found ? '<button class="btn danger" data-act="delEvent">Smazat</button>' : '<button class="btn" data-act="close">Zrušit</button>'}${takeBtn}<button class="btn primary" data-act="saveEvent" id="evSave">${wv === '__send' && !open ? 'Odeslat' : 'Uložit akci'}</button></div>`
+    : `<div class="actions"><button class="btn" data-act="close">Zavřít</button>${takeBtn}</div>`;
+  openSheet(`<h3>${!found ? 'Nová akce' : canEdit ? 'Upravit akci' : 'Akce'}</h3>${status}
+    <div class="typechips ${dis ? 'ro' : ''}">${Object.entries(EVT).map(([k, T]) => `<button type="button" data-type="${k}" class="${ev.type === k ? 'on' : ''}" style="--c:${T.c}" ${dis}>${evIcon(k, 16)}${T.l}</button>`).join('')}</div>
+    <div class="field"><label for="evChild">Dítě</label><input id="evChild" value="${esc(ev.child)}" placeholder="Jméno dítěte" autocomplete="off" ${dis}></div>
+    <div class="g3f" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)"><div class="field"><label for="evDate">Datum</label><input id="evDate" type="date" value="${ev.date}" ${dis}></div><div class="field"><label for="evTime">Čas</label><input id="evTime" type="time" value="${ev.time}" ${dis}></div></div>
+    <div class="field"><label>Byt</label><div class="bytchips">${[1, 2, 3, 4, 5].map(b => `<button type="button" data-byt="${b}" class="${ev.byt === b ? 'on' : ''}" ${dis}>${b}</button>`).join('')}</div></div>
+    <div class="field"><label for="evWith">Doprovod</label><select id="evWith" ${dis}><option value="__send" ${wv === '__send' ? 'selected' : ''}>Odeslat vychovatelům – kdo vezme</option><option value="" ${wv === '' ? 'selected' : ''}>Automaticky – kdo je na bytě ve službě</option>${staff}</select></div>
+    <div class="field"><label for="evPlace">Místo</label><input id="evPlace" value="${esc(ev.place)}" placeholder="Ordinace, adresa…" autocomplete="off" ${dis}></div>
+    <div class="field"><label for="evNote">Poznámka</label><input id="evNote" value="${esc(ev.note)}" placeholder="Vzít kartičku pojišťovny…" autocomplete="off" ${dis}></div>
+    ${actions}`,
   sh => {
     sh.dataset.ev = ev.id; sh.dataset.type = ev.type; sh.dataset.byt = ev.byt;
+    if (!canEdit) return;
     sh.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { sh.querySelectorAll('[data-type]').forEach(x => x.classList.remove('on')); b.classList.add('on'); sh.dataset.type = b.dataset.type; });
     sh.querySelectorAll('[data-byt]').forEach(b => b.onclick = () => { sh.querySelectorAll('[data-byt]').forEach(x => x.classList.remove('on')); b.classList.add('on'); sh.dataset.byt = b.dataset.byt; });
+    const sel = sh.querySelector('#evWith'), btn = sh.querySelector('#evSave');
+    sel.onchange = () => { btn.textContent = sel.value === '__send' && !open ? 'Odeslat' : 'Uložit akci'; };
   });
 }
+const evLabel = ev => { const [y, m, d] = ev.date.split('-').map(Number); return `${(EVT[ev.type] || EVT.jine).l} · ${ev.child}, ${DOW[dowIdx(y, m - 1, d)]} ${d}. ${m}. ${ev.time} (Byt ${ev.byt})`; };
 function saveEvent(del) {
   const sh = $('#sheetRoot .sheet'), id = sh.dataset.ev;
   S.events ??= [];
-  if (del) { S.events = S.events.filter(x => x.id !== id); save(); closeSheet(); render(); toast('Akce smazána'); return; }
+  if (del) { S.events = S.events.filter(x => x.id !== id); S.notifs = (S.notifs || []).filter(n => n.ref !== id); save(); closeSheet(); render(); toast('Akce smazána'); return; }
   const v = i => sh.querySelector('#' + i).value.trim();
-  const ev = { id: id || 'ev' + Date.now(), type: sh.dataset.type, child: v('evChild'), date: v('evDate'), time: v('evTime') || '00:00', byt: +sh.dataset.byt, with: v('evWith'), place: v('evPlace'), note: v('evNote') };
+  const old = S.events.find(x => x.id === id);
+  const w = v('evWith');
+  const ev = { ...(old || {}), id: id || 'ev' + Date.now(), type: sh.dataset.type, child: v('evChild'), date: v('evDate'), time: v('evTime') || '00:00', byt: +sh.dataset.byt, place: v('evPlace'), note: v('evNote'), by: old?.by || S.me };
   if (!ev.child) { toast('Doplň jméno dítěte'); return; }
-  const i = S.events.findIndex(x => x.id === id); if (i >= 0) S.events[i] = ev; else S.events.push(ev);
-  save(); closeSheet(); render(); toast('Akce uložena');
+  let sent = 0;
+  if (w === '__send') {
+    ev.with = ''; const wasOpen = old?.status === 'open'; ev.status = 'open';
+    if (!wasOpen) for (const p of S.staff) if (p.id !== S.me) { notify(p.id, 'event', ev.id, `Hledá se doprovod: ${evLabel(ev)}`); sent++; }
+  } else { ev.with = w; ev.status = w ? 'set' : 'auto'; clearNotifs(ev.id); }
+  const i = S.events.findIndex(x => x.id === ev.id); if (i >= 0) S.events[i] = ev; else S.events.push(ev);
+  save(); closeSheet(); render(); toast(sent ? `Odesláno ${sent} vychovatelům` : 'Akce uložena');
+}
+function takeEvent() {
+  const sh = $('#sheetRoot .sheet'), ev = (S.events || []).find(x => x.id === sh.dataset.ev);
+  if (!ev || ev.status !== 'open') { toast('Akci už mezitím někdo vzal'); closeSheet(); render(); return; }
+  ev.with = S.me; ev.status = 'taken'; ev.takenAt = Date.now();
+  clearNotifs(ev.id);
+  if (ev.by && ev.by !== S.me) notify(ev.by, 'event', ev.id, `${person(S.me).name} bere doprovod: ${evLabel(ev)}`);
+  save(); closeSheet(); render(); toast('Doprovod je tvůj');
+}
+
+/* ---------- oznámení a odznaky ---------- */
+function notify(to, type, ref, text) { (S.notifs ??= []).push({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6), to, type, ref, text, created: Date.now(), read: false }); }
+function clearNotifs(ref) { S.notifs = (S.notifs || []).filter(n => !(n.ref === ref && n.type === 'event' && n.text.startsWith('Hledá se'))); }
+const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me).sort((a, b) => b.created - a.created);
+const unreadCount = () => myNotifs().filter(n => !n.read).length;
+function bellBtn() {
+  const c = unreadCount();
+  return `<button class="iconbtn bell" data-act="inbox" aria-label="Oznámení${c ? ', ' + c + ' nepřečtených' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${c ? `<span class="nbadge">${c}</span>` : ''}</button>`;
+}
+function updateAppBadge() {
+  const c = S.me ? unreadCount() + swapBadge() : 0;
+  try { if ('setAppBadge' in navigator) { c ? navigator.setAppBadge(c) : navigator.clearAppBadge(); } } catch (e) {}
+}
+function openInbox() {
+  const L = myNotifs();
+  openSheet(`<div class="row" style="justify-content:space-between"><h3>Oznámení</h3>${L.some(n => !n.read) ? '<button class="btn small" data-act="readAll">Vše přečteno</button>' : ''}</div>
+    <div class="stack" style="gap:8px;margin-top:12px">${L.map(n => {
+      const ev = n.type === 'event' ? (S.events || []).find(x => x.id === n.ref) : null;
+      const T = ev ? (EVT[ev.type] || EVT.jine) : null;
+      return `<button class="notif ${n.read ? '' : 'unread'}" data-act="openNotif" data-n="${n.id}">
+        <span class="evic" style="background:${T ? T.c : 'var(--teal)'}">${T ? evIcon(ev.type) : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>'}</span>
+        <span class="grow"><span>${esc(n.text)}</span><span class="sub">${new Date(n.created).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></span>${n.read ? '' : '<i class="udot"></i>'}</button>`;
+    }).join('') || '<div class="card small muted">Žádná oznámení.</div>'}</div>`);
+}
+function openNotif(id) {
+  const n = (S.notifs || []).find(x => x.id === id); if (!n) return;
+  n.read = true; save(); updateAppBadge(); closeSheet();
+  if (n.type === 'event') { if ((S.events || []).some(x => x.id === n.ref)) openEventForm(n.ref); else toast('Akce už neexistuje'); }
+  else { UI.tab = 'swaps'; render(); }
+}
+async function enableNotifications() {
+  if (!('Notification' in window)) { toast('Tento prohlížeč oznámení nepodporuje – nainstaluj aplikaci na plochu'); return; }
+  const r = await Notification.requestPermission();
+  toast(r === 'granted' ? 'Oznámení povolena' : 'Oznámení nepovolena'); updateAppBadge(); render();
 }
 
 /* ---------- prosinec 2026 přepsaný z fotek (ověřit importem Excelu) ---------- */
@@ -613,12 +695,15 @@ function saveSwap() {
   if (!sw.to) { toast('Vyber kolegu'); return; }
   if (!sw.note) { toast('Napiš popis výměny'); return; }
   sw.fromLabel = shiftLabel(entD(sw.from, sw.fromDate)); sw.toLabel = sw.toDate ? shiftLabel(entD(sw.to, sw.toDate)) : '';
-  (S.swaps ??= []).push(sw); save(); closeSheet(); render(); toast('Žádost odeslána');
+  (S.swaps ??= []).push(sw); notify(sw.to, 'swap', sw.id, `${person(sw.from).name} navrhuje výměnu: ${fmtDk(sw.fromDate)} ${sw.fromLabel}${sw.toDate ? ' za ' + fmtDk(sw.toDate) : ''}`);
+  save(); closeSheet(); render(); toast('Žádost odeslána');
 }
 function decideSwap(id, status) {
   const sw = (S.swaps || []).find(x => x.id === id); if (!sw) return;
   if (status === 'approved') { const err = applySwap(sw); if (err) { toast(err); return; } }
-  sw.status = status; sw.decided = Date.now(); save(); render();
+  sw.status = status; sw.decided = Date.now();
+  if (status !== 'cancelled') notify(sw.from, 'swap', sw.id, `${person(sw.to).name} ${status === 'approved' ? 'souhlasí s výměnou' : 'odmítá výměnu'} ${fmtDk(sw.fromDate)}`);
+  save(); render();
   toast(status === 'approved' ? 'Výměna schválena – rozpis upraven' : status === 'rejected' ? 'Výměna odmítnuta' : 'Žádost zrušena');
 }
 const swapBadge = () => (S.swaps || []).filter(s => s.status === 'pending' && s.to === S.me).length;
@@ -673,6 +758,7 @@ const viewedId = () => UI.view || S.me || S.staff[0]?.id;
 function render() {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === UI.tab));
   const nb = $('#swBadge'), cnt = S.me ? swapBadge() : 0; nb.textContent = cnt; nb.classList.toggle('hidden', !cnt);
+  updateAppBadge();
   const app = $('#app');
   if (!S.me && UI.tab !== 'more') { app.innerHTML = renderWelcome(); return; }
   app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, swaps: renderSwaps, more: renderMore })[UI.tab]();
@@ -755,7 +841,7 @@ function renderHome() {
   }).join('');
   return `<div class="homeTop"><header class="top"><div><div class="eyebrow">Služby DD Boskovice · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div><h1>Moje směny</h1></div>
     <div class="row"><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
-    <button class="avatar" data-act="tab" data-tab="more" aria-label="Profil">${esc(initials(p.name))}</button></div></header>${hero}
+    ${bellBtn()}</div></header>${hero}
 </div>
     <div class="stack" style="gap:8px;padding-bottom:60vh">${rows || '<div class="empty">Žádné služby.</div>'}</div>`;
 }
@@ -816,7 +902,7 @@ function renderFlats() {
     const sep = dd === 1 ? `<span class="msep">${MONTHS[mm]}</span>` : '';
     return `${sep}<button class="dbtn ${cls}" data-act="fday" data-date="${yy}-${mm}-${dd}"><small>${DOW[di]}</small><b>${dd}</b></button>`;
   }).join('');
-  return `<div class="stickytop"><div class="titlerow"><h1 class="apptitle">Služby DD Boskovice</h1><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button></div><div class="daystrip" id="strip">${items}</div></div><div id="flatBody">${flatBody(y, m, d)}</div>`;
+  return `<div class="stickytop"><div class="titlerow"><h1 class="apptitle">Služby DD Boskovice</h1><div class="row">${bellBtn()}<button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button></div></div><div class="daystrip" id="strip">${items}</div></div><div id="flatBody">${flatBody(y, m, d)}</div>`;
 }
 function flatBody(y, m, d) {
   const F = flatsFor(y, m, d);
@@ -988,6 +1074,7 @@ function renderMore() {
     ${({ A: profA, B: profB, C: profC })[v](me)}
     <div class="label">Nastavení</div>
     <div class="list">
+      <button class="li" data-act="enableNotif"><span class="grow">Oznámení a odznak na ikoně<div class="sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Povoleno' : 'Klepni pro povolení') : 'Funguje po instalaci na plochu'}</div></span><span class="muted">›</span></button>
       <button class="li" data-act="pickme_open"><span class="grow">Změnit uživatele<div class="sub">Do přihlášení účtem – vyber, kdo jsi</div></span><span class="muted">›</span></button>
       ${isAdmin() ? '' : `<button class="li" data-act="adminOn"><span class="grow">Režim správce<div class="sub">Nahrávání a úpravy rozpisu – chráněno PINem</div></span><span class="muted">›</span></button>`}
     </div>
@@ -1356,6 +1443,11 @@ document.addEventListener('click', ev => {
       </div>`);
       break;
     }
+    case 'takeEvent': takeEvent(); break;
+    case 'inbox': openInbox(); break;
+    case 'openNotif': openNotif(el.dataset.n); break;
+    case 'readAll': myNotifs().forEach(n => n.read = true); save(); closeSheet(); render(); break;
+    case 'enableNotif': enableNotifications(); break;
     case 'close': closeSheet(); break;
   }
 });
