@@ -244,8 +244,12 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.12';
+const VERSION = '1.13';
 const CHANGELOG = [
+  { v: '1.13', date: '1. 12. 2026', items: [
+    'Směny: nad nejbližší službou jsou zašedlé minulé služby – stačí posunout nahoru',
+    'Směny: odstraněn nadpis „Nadcházející služby“'
+  ]},
   { v: '1.12', date: '1. 12. 2026', items: [
     'Směny: karta dneška zůstává nahoře, posouvá se jen seznam nadcházejících služeb (nejbližší první)',
     'Statistiky ze Směn přesunuty do Profilu',
@@ -673,7 +677,11 @@ function render() {
   if (!S.me && UI.tab !== 'more') { app.innerHTML = renderWelcome(); return; }
   app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, swaps: renderSwaps, more: renderMore })[UI.tab]();
   if (UI.tab === 'flats') mountStrip(false);
-  if (UI.tab === 'home') { const t = $('.srow.today') || $('.srow:not(.past)'); t && isCurMonth() && t.scrollIntoView({ block: 'center' }); }
+  if (UI.tab === 'home' && UI.lastTab !== 'home') {
+    const f = $('.srow.firstup'), top = $('.homeTop');
+    if (f && top) { const sep = f.previousElementSibling?.classList.contains('label') ? f.previousElementSibling : f; window.scrollTo(0, sep.getBoundingClientRect().top + window.scrollY - top.getBoundingClientRect().height - 4); }
+  }
+  UI.lastTab = UI.tab;
 }
 
 function renderWelcome() {
@@ -711,8 +719,9 @@ function renderHome() {
   const ty = now.getFullYear(), tm = now.getMonth(), td = now.getDate();
   if (!Object.keys(S.entries).some(hasData)) return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Moje směny</h1></div></header>${emptyMonth()}`;
   // nadcházející směny (od zítřka, přes měsíce)
-  const up = []; const t = new Date(now); t.setHours(12, 0, 0, 0);
-  for (let i = 1; i <= 120 && up.length < 40; i++) { t.setDate(t.getDate() + 1); const y = t.getFullYear(), m = t.getMonth(), d = t.getDate(); const e = getE(p.id, y, m, d); if (kindOf(e) && kindOf(e) !== 'X') up.push({ y, m, d, e }); }
+  // minulé (zašedlé) i nadcházející směny, přes měsíce; dnešek je v kartě nahoře
+  const up = [], past = []; const t = new Date(now); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() - 121);
+  for (let i = -120; i <= 120; i++) { t.setDate(t.getDate() + 1); if (!i) continue; const y = t.getFullYear(), m = t.getMonth(), d = t.getDate(); const e = getE(p.id, y, m, d); if (kindOf(e) && kindOf(e) !== 'X') (i < 0 ? past : up).push({ y, m, d, e, past: i < 0 }); }
   // karta dneška
   const e = getE(p.id, ty, tm, td), tt = e && parseTime(e.time), h = now.getHours() + now.getMinutes() / 60;
   const nextS = up.find(x => isShift(x.e));
@@ -735,10 +744,10 @@ function renderHome() {
       <div class="sub">${nextS ? `Další směna: ${DOW_LONG[dowIdx(nextS.y, nextS.m, nextS.d)]} ${nextS.d}. ${nextS.m + 1}. · ${esc(fmtTime(nextS.e.time) || 'služba')}` : 'Žádná nadcházející směna'}</div></section>`;
   }
   let lastM = -1;
-  const rows = up.map(({ y, m, d, e }) => {
+  const rows = [...past, ...up].map(({ y, m, d, e, past: ps }, idx) => {
     const k = kindOf(e), di = dowIdx(y, m, d), hol = isHoliday(y, m, d), b = bytOf(p.id, y, m, d);
     const sep = m !== lastM ? `<div class="label" style="margin:14px 2px 4px">${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</div>` : ''; lastM = m;
-    return `${sep}<button class="srow" data-act="edit" data-id="${p.id}" data-d="${d}" data-ym="${y}-${m}">
+    return `${sep}<button class="srow ${ps ? 'past' : ''} ${!ps && idx === past.length ? 'firstup' : ''}" data-act="edit" data-id="${p.id}" data-d="${d}" data-ym="${y}-${m}">
       <span class="d"><small style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}">${DOW[di]}</small><b>${d}</b></span>
       <span class="bar" style="background:${KIND[k].c}"></span>
       <span class="mid"><span class="t" style="display:block">${esc(shiftTitle(e)) || '—'}</span><span class="k" style="display:block">${esc(shiftSub(e, p))}${hol ? ' · svátek' : ''}</span>${b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : ''}</span>
@@ -747,8 +756,8 @@ function renderHome() {
   return `<div class="homeTop"><header class="top"><div><div class="eyebrow">Služby DD Boskovice · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div><h1>Moje směny</h1></div>
     <div class="row"><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
     <button class="avatar" data-act="tab" data-tab="more" aria-label="Profil">${esc(initials(p.name))}</button></div></header>${hero}
-    <div class="label" style="margin-bottom:0">Nadcházející služby</div></div>
-    <div class="stack" style="gap:8px">${rows || '<div class="empty">Žádné nadcházející služby.</div>'}</div>`;
+</div>
+    <div class="stack" style="gap:8px;padding-bottom:60vh">${rows || '<div class="empty">Žádné služby.</div>'}</div>`;
 }
 function dur(h) { const mm = Math.round(h * 60); const hh = Math.floor(mm / 60), r = mm % 60; return hh ? `${hh} h ${r} min` : `${r} min`; }
 function emptyMonth() {
@@ -1285,7 +1294,8 @@ document.addEventListener('click', ev => {
   if (tab) {
     UI.tab = tab.dataset.tab; UI.view = null;
     if (UI.tab === 'flats') { UI.y = now.getFullYear(); UI.m = now.getMonth(); UI.flatDay = null; } // Byty = zpět na dnešek
-    render(); window.scrollTo(0, 0); return;
+    if (UI.tab !== 'home') { render(); window.scrollTo(0, 0); } else { UI.lastTab = null; render(); }
+    return;
   }
   const el = ev.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
