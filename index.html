@@ -276,8 +276,11 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.05';
+const VERSION = '2.06';
 const CHANGELOG = [
+  { v: '2.06', date: '1. 12. 2026', items: [
+    'V měsíčním kalendáři jde mezi měsíci listovat swipem doleva a doprava'
+  ]},
   { v: '2.05', date: '1. 12. 2026', items: [
     'Byty jsou barevně odlišené: 1 oranžová, 2 zelená, 3 modrá, 4 žlutá, 5 červená'
   ]},
@@ -986,6 +989,7 @@ function render() {
   if (!S.me && UI.tab !== 'more') { app.innerHTML = renderWelcome(); return; }
   app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, swaps: renderSwaps, more: renderMore })[UI.tab]();
   if (UI.tab === 'flats') mountStrip(false);
+  if (UI.tab === 'month') mountMonthSwipe();
   if (UI.tab === 'home' && UI.lastTab !== 'home') {
     const f = $('.srow.firstup'), top = $('.homeTop');
     if (f && top) { const sep = f.previousElementSibling?.classList.contains('label') ? f.previousElementSibling : f; window.scrollTo(0, sep.getBoundingClientRect().top + window.scrollY - top.getBoundingClientRect().height - 4); }
@@ -1108,7 +1112,7 @@ function renderMonth() {
       <div class="c"><h1>${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</h1>
         <button class="personbtn" data-act="pickview">${esc(p.name)} · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídá'} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
       <button class="iconbtn" data-act="mnext" aria-label="Další měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
-    <div class="wd">${DOW.map((d, i) => `<span style="${i >= 5 ? 'color:var(--wkendTxt)' : ''}">${d}</span>`).join('')}</div>
+    <div id="mBody"><div class="wd">${DOW.map((d, i) => `<span style="${i >= 5 ? 'color:var(--wkendTxt)' : ''}">${d}</span>`).join('')}</div>
     <div class="grid">${cells}</div>
     <div class="legend"><span><i style="background:var(--blue)"></i>O odpolední</span><span><i style="background:var(--amber)"></i>V celodenní</span><span><i style="background:var(--violet)"></i>S související</span><span><i style="background:var(--pink)"></i>N náhrada</span></div>
     <section class="card stack">
@@ -1116,7 +1120,41 @@ function renderMonth() {
       <div class="stackbar"><div style="width:${pct(pv)}%;background:var(--blue)"></div><div style="width:${pct(ps)}%;background:var(--violet)"></div><div style="width:${pct(na)}%;background:var(--pink)"></div></div>
       <div class="g3"><div><div class="k">Přímá (PVVČ)</div><div class="v">${fmtH(pv)} h</div></div><div><div class="k">Související</div><div class="v">${fmtH(ps)} h</div></div><div><div class="k">Náhrady</div><div class="v">${fmtH(na)} h</div></div></div>
       <div class="sumline"><span>Celkem <b>${fmtH(total)} / ${fond} h</b></span><span style="font-weight:700;color:${over > 0 ? 'var(--amber)' : over < 0 ? 'var(--pink)' : 'var(--green)'}">${over > 0 ? 'Přesčasy ' + fmtH(over) + ' h' : over < 0 ? 'Chybí ' + fmtH(-over) + ' h' : 'Přesčasy 0 h'}</span></div>
-    </section>`;
+    </section></div>`;
+}
+
+// swipe mezi měsíci: kalendář jede za prstem, odjede a z druhé strany přijede další měsíc
+let MSW_IN = 0;
+function mountMonthSwipe() {
+  const body = $('#mBody'); if (!body) return;
+  let sx = 0, sy = 0, dx = 0, axis = null, busy = false;
+  const W = () => body.offsetWidth || window.innerWidth;
+  const setT = (x, anim) => {
+    body.style.transition = anim ? 'transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s' : 'none';
+    body.style.transform = x ? `translateX(${x}px) rotate(${(x / W() * 2.5).toFixed(2)}deg) scale(${(1 - Math.min(.05, Math.abs(x) / W() * .08)).toFixed(3)})` : '';
+    body.style.opacity = x ? Math.max(.35, 1 - Math.abs(x) / W() * .9) : '';
+  };
+  if (MSW_IN) { const d = MSW_IN; MSW_IN = 0; setT(d * W() * .6, false); void body.offsetWidth; setT(0, true); }
+  body.ontouchstart = e => { if (busy || e.touches.length > 1) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; axis = null; };
+  body.addEventListener('touchmove', e => {
+    if (busy || e.touches.length > 1) return;
+    const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+    if (!axis) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.2) axis = 'x'; else if (Math.abs(my) > 10) axis = 'y'; }
+    if (axis !== 'x') return;
+    e.preventDefault(); dx = mx; setT(dx, false);
+  }, { passive: false });
+  body.ontouchend = () => {
+    if (busy || axis !== 'x') return;
+    if (Math.abs(dx) < W() * .22) { setT(0, true); return; }
+    const dir = dx < 0 ? 1 : -1; busy = true;
+    // potlačit klik na den, na kterém prst skončil
+    body.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+    setT(-dir * W() * 1.05, true);
+    setTimeout(() => {
+      UI.m += dir; if (UI.m < 0) { UI.m = 11; UI.y--; } if (UI.m > 11) { UI.m = 0; UI.y++; }
+      UI.flatDay = 1; MSW_IN = dir; render();
+    }, 200);
+  };
 }
 
 const AX0 = 6, AX1 = 22;
