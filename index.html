@@ -275,8 +275,11 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.03';
+const VERSION = '2.04';
 const CHANGELOG = [
+  { v: '2.04', date: '1. 12. 2026', items: [
+    'Akce všech bytů jsou vidět v měsíčním kalendáři i v detailu dne bez ohledu na autora a doprovod'
+  ]},
   { v: '2.03', date: '1. 12. 2026', items: [
     'Vyměněné služby jsou označené ⇄ s tím, kdo službu měl původně (Byty, Směny, Měsíc i detail dne)'
   ]},
@@ -1086,7 +1089,7 @@ function renderMonth() {
     const e = getE(id, y, m, d), k = kindOf(e);
     pv += num(e?.pvvc); ps += num(e?.ps); na += num(e?.nahr);
     const cls = [isHoliday(y, m, d) ? 'hol' : dowIdx(y, m, d) >= 5 ? 'we' : '', isToday(y, m, d) ? 'today' : ''].join(' ');
-    cells += `<button class="cell ${cls}" data-act="edit" data-id="${id}" data-d="${d}" aria-label="${d}. ${MONTHS_GEN[m]}">${swapOf(id, y, m, d) ? '<i class="cswap" aria-label="výměna">⇄</i>' : ''}<span class="n">${d}</span><span class="tag" style="background:${k ? KIND[k].c : 'transparent'}">${k && k !== 'X' ? k : (e?.note === 'x' ? '×' : '')}</span><span class="evdots">${(b => b ? eventsOn(y, m, d, b).slice(0, 3).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}"></i>`).join('') : '')(bytOf(id, y, m, d))}</span></button>`;
+    cells += `<button class="cell ${cls}" data-act="edit" data-id="${id}" data-d="${d}" aria-label="${d}. ${MONTHS_GEN[m]}">${swapOf(id, y, m, d) ? '<i class="cswap" aria-label="výměna">⇄</i>' : ''}<span class="n">${d}</span><span class="tag" style="background:${k ? KIND[k].c : 'transparent'}">${k && k !== 'X' ? k : (e?.note === 'x' ? '×' : '')}</span><span class="evdots">${eventsOn(y, m, d).slice(0, 4).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}"></i>`).join('')}</span></button>`;
   }
   const total = pv + ps + na, fond = fondOf(id, y, m), fondMonth = S.fonds?.[ymKey(y, m)]?.[id] != null;
   const hol = [...Array(n)].filter((_, i) => isHoliday(y, m, i + 1) && dowIdx(y, m, i + 1) < 5).length;
@@ -1351,6 +1354,7 @@ const closeSheet = () => { $('#sheetRoot').innerHTML = ''; };
 function openDay(pid, d) {
   const p = person(pid), y = UI.y, m = UI.m, e = getE(pid, y, m, d), k = kindOf(e);
   const bb = bytOf(pid, y, m, d) || (!e && p.byt) || 0, evs = bb ? eventsOn(y, m, d, bb) : [];
+  const other = eventsOn(y, m, d).filter(ev => ev.byt !== bb);
   const dk = dKey(y, m, d), future = dk >= todayKey();
   const shift = e && k ? `<div class="card daycard" style="border-left:4px solid ${KIND[k].c}">
       <div class="big2">${esc(shiftTitle(e)) || '—'}</div><div class="muted small">${esc(shiftSub(e, p))}</div>${(x => x ? `<div class="swnote2">⇄ Převzato výměnou – původně ${esc(x.from)}${x.sw.note ? `<br><span class="muted">„${esc(x.sw.note)}“</span>` : ''}</div>` : '')(swapOf(pid, y, m, d))}
@@ -1362,7 +1366,8 @@ function openDay(pid, d) {
     <div style="margin-top:12px">${shift}</div>
     ${canSwap ? `<button class="btn" style="width:100%;margin-top:8px" data-act="newSwap" data-date="${dk}">⇄ Navrhnout výměnu této směny</button>` : ''}
     <div class="row" style="justify-content:space-between;margin:16px 2px 8px"><h2>Akce${bb ? ' · Byt ' + bb : ''}</h2></div>
-    <div class="stack" style="gap:8px">${evs.map(ev => evCard(ev)).join('') || `<div class="card small muted">${bb ? 'Na tento den nejsou žádné akce.' : 'Tento den nejsi ve službě na žádném bytě.'}</div>`}</div>
+    <div class="stack" style="gap:8px">${(bb ? evs : other).map(ev => evCard(ev)).join('') || '<div class="card small muted">Na tento den nejsou žádné akce.</div>'}</div>
+    ${bb && other.length ? `<h2 style="margin:16px 2px 8px">Ostatní byty</h2><div class="stack" style="gap:8px">${other.map(ev => evCard(ev)).join('')}</div>` : ''}
     <button class="btn primary" style="width:100%;margin-top:10px" data-act="newEvent" data-date="${dk}" data-byt="${bb || 1}">+ Přidat akci</button>
     ${isAdmin() ? `<button class="btn" style="width:100%;margin-top:8px" data-act="editShift" data-id="${pid}" data-d="${d}">Upravit směnu (správce)</button>` : ''}`);
 }
