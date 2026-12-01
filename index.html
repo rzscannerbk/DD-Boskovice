@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1C1B20">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -21,6 +21,8 @@
   --safe-top:env(safe-area-inset-top); --safe-bot:env(safe-area-inset-bottom);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+input,select,textarea{font-size:16px!important}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;font-size:15px}
 body{min-height:100vh;overscroll-behavior-y:none}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -269,8 +271,12 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.01';
+const VERSION = '2.02';
 const CHANGELOG = [
+  { v: '2.02', date: '1. 12. 2026', items: [
+    'Zákaz přibližování (pinch to zoom i dvojité klepnutí) v celé aplikaci',
+    'Textová pole už při psaní nepřibližují obrazovku'
+  ]},
   { v: '2.01', date: '1. 12. 2026', items: [
     'Profil: QR kód s adresou aplikace – po klepnutí velký, se sdílením odkazu'
   ]},
@@ -1658,6 +1664,9 @@ document.addEventListener('click', ev => {
     case 'close': closeSheet(); break;
   }
 });
+// zákaz přibližování v celé aplikaci
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aPass') authAction('authLogin'); });
 $('#fileXlsx').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; f && handleXlsx(f); });
 $('#fileJson').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; f && importJson(f); });
