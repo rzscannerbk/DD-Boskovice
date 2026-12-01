@@ -1,5 +1,5 @@
 // Směny DD – service worker (network-first, offline záloha z cache)
-const CACHE = 'smeny-dd-v1.01';
+const CACHE = 'smeny-dd-v1.02';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -101,8 +101,9 @@ h2{margin:0;font-size:16px;font-weight:700}
 .dbtn.hol{background:var(--holiday);color:var(--holidayTxt)}
 .dbtn.sel{background:var(--amber);color:#1C1B20}
 .daystrip.sticky{position:sticky;top:0;z-index:5;background:var(--bg);margin:calc(-8px - var(--safe-top)) -16px 0;padding:calc(var(--safe-top) + 10px) 16px 8px}
-.dbtn.mon{width:54px;background:transparent;border:1px dashed var(--line);color:var(--muted)}
-.dbtn.mon b{font-size:13px}
+.daystrip.sticky{scroll-snap-type:x mandatory}
+.dbtn.tod:not(.sel){box-shadow:inset 0 0 0 2px var(--amber)}
+.msep{flex:none;align-self:center;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 2px}
 .dbtn .dot{width:5px;height:5px;border-radius:3px;background:var(--red)}
 .axis{position:relative;height:14px;font-size:10px;color:var(--muted);margin:0 12px}
 .axis span{position:absolute;transform:translateX(-1px)}
@@ -168,8 +169,13 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.01';
+const VERSION = '1.02';
 const CHANGELOG = [
+  { v: '1.02', date: '1. 12. 2026', items: [
+    'Byty: vybraný den je vždy uprostřed pásu – swipem se mění den a karty bytů',
+    'Pás dní jde plynule přes měsíce (půl roku zpět i dopředu)',
+    'Odstraněno „Mimo byty“ a legenda'
+  ]},
   { v: '1.01', date: '1. 12. 2026', items: [
     'Byty: nahoře zůstal jen pás dní (přilepený při posouvání)',
     'Klepnutím na záložku Byty se vrátíš na dnešek',
@@ -331,7 +337,7 @@ function render() {
   const app = $('#app');
   if (!S.me && UI.tab !== 'more') { app.innerHTML = renderWelcome(); return; }
   app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, more: renderMore })[UI.tab]();
-  if (UI.tab === 'flats') { const sel = $('.dbtn.sel'); sel && sel.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  if (UI.tab === 'flats') mountStrip(false);
   if (UI.tab === 'home') { const t = $('.srow.today') || $('.srow:not(.past)'); t && isCurMonth() && t.scrollIntoView({ block: 'center' }); }
 }
 
@@ -464,17 +470,29 @@ function renderMonth() {
 }
 
 const AX0 = 8, AX1 = 22;
+// pás dní: plynule přes měsíce (6 měsíců zpět a 6 dopředu), vybraný je vždy den uprostřed
+function stripRange() {
+  const a = new Date(now.getFullYear(), now.getMonth() - 6, 1), b = new Date(now.getFullYear(), now.getMonth() + 7, 0);
+  const out = []; for (let t = new Date(a); t <= b; t.setDate(t.getDate() + 1)) out.push([t.getFullYear(), t.getMonth(), t.getDate()]);
+  return out;
+}
 function renderFlats() {
-  const y = UI.y, m = UI.m, n = dim(y, m);
-  let d = UI.flatDay && UI.flatDay <= n ? UI.flatDay : (isCurMonth() ? now.getDate() : 1);
+  let { y, m } = UI; const n = dim(y, m);
+  const d = UI.flatDay && UI.flatDay <= n ? UI.flatDay : (isCurMonth() ? now.getDate() : 1);
   UI.flatDay = d;
-  const strip = [...Array(n)].map((_, i) => {
-    const dd = i + 1, di = dowIdx(y, m, dd), miss = flatsFor(y, m, dd).missing.length > 0 && hasData(ymKey(y, m));
-    const cls = dd === d ? 'sel' : isHoliday(y, m, dd) ? 'hol' : di >= 5 ? 'we' : '';
-    return `<button class="dbtn ${cls}" data-act="fday" data-d="${dd}"><small>${DOW[di]}</small><b>${dd}</b>${miss ? '<span class="dot"></span>' : ''}</button>`;
+  const items = stripRange().map(([yy, mm, dd]) => {
+    const di = dowIdx(yy, mm, dd);
+    const miss = hasData(ymKey(yy, mm)) && flatsFor(yy, mm, dd).missing.length > 0;
+    const cls = [isHoliday(yy, mm, dd) ? 'hol' : di >= 5 ? 'we' : '', yy === y && mm === m && dd === d ? 'sel' : '', isToday(yy, mm, dd) ? 'tod' : ''].join(' ');
+    const sep = dd === 1 ? `<span class="msep">${MONTHS[mm]}</span>` : '';
+    return `${sep}<button class="dbtn ${cls}" data-act="fday" data-date="${yy}-${mm}-${dd}"><small>${DOW[di]}</small><b>${dd}</b>${miss ? '<span class="dot"></span>' : ''}</button>`;
   }).join('');
+  return `<div class="daystrip sticky" id="strip">${items}</div><div id="flatBody">${flatBody(y, m, d)}</div>`;
+}
+function flatBody(y, m, d) {
   const F = flatsFor(y, m, d);
-  const status = !hasData(ymKey(y, m)) ? '' : F.missing.length
+  const has = hasData(ymKey(y, m));
+  const status = !has ? '' : F.missing.length
     ? `<span class="chip" style="background:var(--red);color:#1C1B20">Neobsazeno: ${F.missing.map(b => 'Byt ' + b).join(', ')}</span>`
     : `<span class="chip" style="background:var(--green);color:#1C1B20">Všech 5 bytů obsazeno</span>`;
   const pos = h => ((Math.max(AX0, Math.min(AX1, h)) - AX0) / (AX1 - AX0) * 100);
@@ -491,16 +509,35 @@ function renderFlats() {
   }).join('') + (F.unassigned.length ? `<div class="flat"><div class="fh"><b>Bez bytu</b><span>střídající bez přiřazení</span></div>${F.unassigned.map(bar).join('')}</div>` : '');
   const isT = isToday(y, m, d), h = now.getHours() + now.getMinutes() / 60;
   const nowLine = isT && h >= AX0 && h <= AX1 ? `<div class="nowline" style="left:calc(12px + (100% - 24px) * ${(pos(h) / 100).toFixed(4)})"></div>` : '';
-  const off = F.off.map(o => `${esc(o.p.name)}${o.lbl ? ` <span style="color:${o.c}">${esc(o.lbl)}</span>` : ''}`).join(' · ');
   const ticks = [8, 11, 14, 17, 20].map(t => `<span style="left:${pos(t)}%">${t}</span>`).join('');
-  const pm = MONTHS[(m + 11) % 12], nm = MONTHS[(m + 1) % 12];
-  return `<div class="daystrip sticky"><button class="dbtn mon" data-act="mprev" aria-label="Předchozí měsíc"><small>‹</small><b>${pm.slice(0, 3)}</b></button>${strip}<button class="dbtn mon" data-act="mnext" aria-label="Další měsíc"><small>›</small><b>${nm.slice(0, 3)}</b></button></div>
-    <div class="row" style="justify-content:space-between;margin:10px 2px 8px;flex-wrap:wrap"><h2>${DOW_LONG[dowIdx(y, m, d)][0].toUpperCase() + DOW_LONG[dowIdx(y, m, d)].slice(1)} ${d}. ${MONTHS_GEN[m]}${isHoliday(y, m, d) ? ' · svátek' : ''}</h2>${status}</div>
-    ${hasData(ymKey(y, m)) ? `
-    <div class="legend" style="margin:0 2px 8px"><span><i style="background:var(--blue)"></i>stálý vychovatel</span><span><i style="background:var(--teal)"></i>střídá</span>${isT ? '<span><i style="background:var(--amber);width:2px"></i>teď</span>' : ''}</div>
-    <div class="axis">${ticks}</div>
-    <div class="flats">${cards}${nowLine}</div>
-    ${off ? `<div class="card small" style="margin-top:10px;line-height:1.55;color:var(--soft)"><b style="color:var(--text)">Mimo byty:</b> ${off}</div>` : ''}` : emptyMonth()}`;
+  const dl = DOW_LONG[dowIdx(y, m, d)];
+  return `<div class="row" style="justify-content:space-between;margin:10px 2px 8px;flex-wrap:wrap"><h2>${dl[0].toUpperCase() + dl.slice(1)} ${d}. ${MONTHS_GEN[m]} ${y !== now.getFullYear() ? y : ''}${isHoliday(y, m, d) ? ' · svátek' : ''}</h2>${status}</div>
+    ${has ? `<div class="axis">${ticks}</div><div class="flats">${cards}${nowLine}</div>` : emptyMonth()}`;
+}
+// napojení pásu: vycentrování vybraného dne a výběr podle středu při swipu
+function mountStrip(smooth) {
+  const st = $('#strip'); if (!st) return;
+  const half = st.clientWidth / 2;
+  st.style.paddingLeft = st.style.paddingRight = Math.max(0, half - 23) + 'px';
+  const btns = [...st.querySelectorAll('.dbtn')];
+  const centers = btns.map(b => b.offsetLeft + b.offsetWidth / 2);
+  const sel = st.querySelector('.dbtn.sel') || btns[0];
+  st.scrollTo({ left: sel.offsetLeft + sel.offsetWidth / 2 - half, behavior: smooth ? 'smooth' : 'instant' });
+  let cur = btns.indexOf(sel), raf = 0;
+  st.onscroll = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const c = st.scrollLeft + half;
+      let lo = 0, hi = centers.length - 1;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (centers[mid] < c) lo = mid + 1; else hi = mid; }
+      if (lo > 0 && Math.abs(centers[lo - 1] - c) < Math.abs(centers[lo] - c)) lo--;
+      if (lo === cur) return;
+      btns[cur]?.classList.remove('sel'); btns[lo].classList.add('sel'); cur = lo;
+      const [yy, mm, dd] = btns[lo].dataset.date.split('-').map(Number);
+      UI.y = yy; UI.m = mm; UI.flatDay = dd;
+      $('#flatBody').innerHTML = flatBody(yy, mm, dd);
+    });
+  };
 }
 function flatsFor(y, m, d) {
   const byFlat = { 1: [], 2: [], 3: [], 4: [], 5: [] }, unassigned = [], off = [];
@@ -795,7 +832,7 @@ document.addEventListener('click', ev => {
     case 'mnext': if (++UI.m > 11) { UI.m = 0; UI.y++; } UI.flatDay = 1; render(); break;
     case 'gotoNow': UI.y = now.getFullYear(); UI.m = now.getMonth(); UI.flatDay = null; render(); break;
     case 'gotoYm': { const [y, m] = el.dataset.ym.split('-').map(Number); UI.y = y; UI.m = m - 1; UI.flatDay = null; render(); break; }
-    case 'fday': UI.flatDay = +el.dataset.d; render(); break;
+    case 'fday': { const st = $('#strip'); st.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - st.clientWidth / 2, behavior: 'smooth' }); break; }
     case 'import': $('#fileXlsx').click(); break;
     case 'doImport': doImport(); break;
     case 'people': openPeople(); break;
