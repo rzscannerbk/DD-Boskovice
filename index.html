@@ -164,6 +164,20 @@ h2{margin:0;font-size:16px;font-weight:700}
 @media (prefers-reduced-motion:reduce){.fab .fabin::after{animation:none}}
 .fabopt{display:flex;align-items:center;gap:12px;background:var(--card);border:0;border-radius:16px;padding:12px;width:100%;text-align:left;min-height:64px}
 .fabopt .grow{flex:1;display:flex;flex-direction:column}.fabopt b{font-size:16px}.fabopt .sub{font-size:12px;color:var(--muted)}
+.avatar{display:inline-flex;align-items:center;justify-content:center}
+.homeTop{position:sticky;top:0;z-index:5;background:var(--bg);margin:calc(-8px - var(--safe-top)) -16px 0;padding:calc(var(--safe-top) + 8px) 16px 8px}
+.profhead{display:flex;align-items:center;gap:14px;margin:0 2px 12px}
+.avatar.big{width:64px;height:64px;border-radius:32px;font-size:24px;flex:none}
+.msw{display:flex;align-items:center;justify-content:space-between;margin:12px 0 10px}.msw b{font-size:17px}.msw .iconbtn{font-size:22px;width:40px;height:40px}
+.lg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--soft)}.lg i{width:10px;height:10px;border-radius:3px}.lg b{margin-left:auto;color:var(--text)}
+.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.ptile{background:var(--card);border-radius:16px;padding:12px}.ptile .k{font-size:12px;color:var(--muted)}.ptile .v{font-size:24px;font-weight:800;margin-top:2px}
+.ychart{display:flex;align-items:flex-end;gap:5px;height:140px}
+.ybar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.ybar small{font-size:10px;color:var(--muted)}.ybar.cur small{color:var(--amber);font-weight:800}
+.ystack{width:100%;display:flex;flex-direction:column;border-radius:5px;overflow:hidden;min-height:2px;background:var(--card2)}.ystack i{display:block}
+.ytab{width:100%;border-collapse:collapse;font-size:13px}.ytab th{text-align:left;color:var(--muted);font-weight:600;padding:6px 4px}.ytab td{padding:7px 4px;border-top:1px solid var(--line)}
+details.cl summary{font-weight:700;cursor:pointer;list-style:none;min-height:24px}details.cl summary::after{content:' ›';color:var(--muted)}
 .track.empty{border:1px solid #6A3035;background:#2C2124}
 .flats .track{height:52px;border-radius:14px;background:var(--card)}
 .flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
@@ -217,7 +231,7 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
   <button data-tab="flats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Byty</button>
   <button class="fab" data-act="fab" aria-label="Přidat"><span class="fabin"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
   <button data-tab="swaps"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>Výměny<span class="nbadge hidden" id="swBadge"></span></button>
-  <button data-tab="more"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>Více</button>
+  <button data-tab="more"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/></svg>Profil</button>
 </nav>
 
 <div id="sheetRoot"></div>
@@ -230,8 +244,13 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.11';
+const VERSION = '1.12';
 const CHANGELOG = [
+  { v: '1.12', date: '1. 12. 2026', items: [
+    'Směny: karta dneška zůstává nahoře, posouvá se jen seznam nadcházejících služeb (nejbližší první)',
+    'Statistiky ze Směn přesunuty do Profilu',
+    'Více přejmenováno na Profil s ikonkou – tři návrhy přehledu (měsíc, rok, karta)'
+  ]},
   { v: '1.11', date: '1. 12. 2026', items: [
     'Byty: swipe mezi dny jako posouvání karet – den jede za prstem, odjede a přijede další'
   ]},
@@ -688,63 +707,48 @@ function shiftSub(e, p) {
 }
 
 function renderHome() {
-  const p = person(S.me), y = UI.y, m = UI.m, n = dim(y, m);
-  const today = isCurMonth() ? now.getDate() : null;
-  let hero = '';
-  if (today) {
-    const e = getE(p.id, y, m, today);
-    const t = e && parseTime(e.time);
-    const h = now.getHours() + now.getMinutes() / 60;
-    let next = null; for (let d = today + 1; d <= n; d++) { const x = getE(p.id, y, m, d); if (isShift(x)) { next = { d, e: x }; break; } }
-    if (isShift(e)) {
-      const running = t && h >= t[0] && h < t[1], done = t && h >= t[1];
-      const pct = t ? Math.max(0, Math.min(100, (h - t[0]) / (t[1] - t[0]) * 100)) : 0;
-      const left = t ? (running ? `Do konce ${dur(t[1] - h)}` : done ? 'Směna skončila' : `Začíná za ${dur(t[0] - h)}`) : '';
-      hero = `<section class="hero" data-act="edit" data-id="${p.id}" data-d="${today}">
-        <div class="when"><span>Dnes · ${DOW_LONG[dowIdx(y, m, today)]} ${today}. ${m + 1}.</span>${running ? '<span class="chip" style="background:var(--amber);color:#1C1B20">TEĎ</span>' : ''}</div>
-        <div class="big">${esc(shiftTitle(e))}</div><div class="sub">${esc(shiftSub(e, p))}</div>
-        ${t ? `<div class="prog"><div style="width:${pct}%"></div></div>` : ''}
-        <div class="foot"><span>${(e.byt || p.byt) ? 'Byt ' + (e.byt || p.byt) : 'Bez bytu'}</span><span>${left}</span></div>
-        ${(b => { const L = b ? eventsOn(y, m, today, b) : []; return L.length ? `<div class="heroev"><div class="small" style="color:var(--amber);font-weight:700;margin-bottom:6px">DNES NA BYTĚ ${b}</div>${evChips(L)}</div>` : ''; })(bytOf(p.id, y, m, today))}</section>`;
-    } else {
-      hero = `<section class="hero" style="background:var(--card);border-color:var(--line)">
-        <div class="when"><span style="color:var(--muted)">Dnes · ${DOW_LONG[dowIdx(y, m, today)]} ${today}. ${m + 1}.</span></div>
-        <div class="big" style="font-size:30px">${e ? esc(shiftTitle(e)) : 'Volno'}</div>
-        <div class="sub">${next ? `Další směna: ${DOW_LONG[dowIdx(y, m, next.d)]} ${next.d}. ${m + 1}. · ${esc(fmtTime(next.e.time) || 'služba')}` : 'V tomto měsíci už žádná směna'}</div></section>`;
-    }
+  const p = person(S.me);
+  const ty = now.getFullYear(), tm = now.getMonth(), td = now.getDate();
+  if (!Object.keys(S.entries).some(hasData)) return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Moje směny</h1></div></header>${emptyMonth()}`;
+  // nadcházející směny (od zítřka, přes měsíce)
+  const up = []; const t = new Date(now); t.setHours(12, 0, 0, 0);
+  for (let i = 1; i <= 120 && up.length < 40; i++) { t.setDate(t.getDate() + 1); const y = t.getFullYear(), m = t.getMonth(), d = t.getDate(); const e = getE(p.id, y, m, d); if (kindOf(e) && kindOf(e) !== 'X') up.push({ y, m, d, e }); }
+  // karta dneška
+  const e = getE(p.id, ty, tm, td), tt = e && parseTime(e.time), h = now.getHours() + now.getMinutes() / 60;
+  const nextS = up.find(x => isShift(x.e));
+  let hero;
+  if (isShift(e)) {
+    const running = tt && h >= tt[0] && h < tt[1], done = tt && h >= tt[1];
+    const pct = tt ? Math.max(0, Math.min(100, (h - tt[0]) / (tt[1] - tt[0]) * 100)) : 0;
+    const left = tt ? (running ? `Do konce ${dur(tt[1] - h)}` : done ? 'Směna skončila' : `Začíná za ${dur(tt[0] - h)}`) : '';
+    const b = bytOf(p.id, ty, tm, td), L = b ? eventsOn(ty, tm, td, b) : [];
+    hero = `<section class="hero" data-act="edit" data-id="${p.id}" data-d="${td}" data-ym="${ty}-${tm}">
+      <div class="when"><span>Dnes · ${DOW_LONG[dowIdx(ty, tm, td)]} ${td}. ${tm + 1}.</span>${running ? '<span class="chip" style="background:var(--amber);color:#1C1B20">TEĎ</span>' : ''}</div>
+      <div class="big">${esc(shiftTitle(e))}</div><div class="sub">${esc(shiftSub(e, p))}</div>
+      ${tt ? `<div class="prog"><div style="width:${pct}%"></div></div>` : ''}
+      <div class="foot"><span>${b ? 'Byt ' + b : 'Bez bytu'}</span><span>${left}</span></div>
+      ${L.length ? `<div class="heroev"><div class="small" style="color:var(--amber);font-weight:700;margin-bottom:6px">DNES NA BYTĚ ${b}</div>${evChips(L)}</div>` : ''}</section>`;
+  } else {
+    hero = `<section class="hero" style="background:var(--card);border-color:var(--line)">
+      <div class="when"><span style="color:var(--muted)">Dnes · ${DOW_LONG[dowIdx(ty, tm, td)]} ${td}. ${tm + 1}.</span></div>
+      <div class="big" style="font-size:30px">${e && kindOf(e) ? esc(shiftTitle(e)) : 'Volno'}</div>
+      <div class="sub">${nextS ? `Další směna: ${DOW_LONG[dowIdx(nextS.y, nextS.m, nextS.d)]} ${nextS.d}. ${nextS.m + 1}. · ${esc(fmtTime(nextS.e.time) || 'služba')}` : 'Žádná nadcházející směna'}</div></section>`;
   }
-  // statistiky
-  let hrs = 0, cnt = 0, we = 0;
-  const upto = today || n;
-  for (let d = 1; d <= n; d++) {
-    const e = getE(p.id, y, m, d); if (!e) continue;
-    if (d <= upto) hrs += hoursOf(e);
-    if (isShift(e)) { cnt++; if (dowIdx(y, m, d) >= 5 || isHoliday(y, m, d)) we++; }
-  }
-  const stats = `<div class="stats">
-    <div class="stat"><div class="k">${today ? 'Zatím' : 'Celkem'}</div><div class="v">${fmtH(hrs)} <small>/ ${fondOf(p.id, y, m)} h</small></div></div>
-    <div class="stat"><div class="k">Směn</div><div class="v">${cnt}</div></div>
-    <div class="stat"><div class="k">Víkendy a svátky</div><div class="v">${we}</div></div></div>`;
-  // seznam
-  const rows = [];
-  for (let d = 1; d <= n; d++) {
-    const e = getE(p.id, y, m, d), k = kindOf(e);
-    const tod = isToday(y, m, d);
-    if (!k && !tod) continue;
-    const past = isCurMonth() ? d < now.getDate() : (y < now.getFullYear() || (y === now.getFullYear() && m < now.getMonth()));
-    const di = dowIdx(y, m, d), hol = isHoliday(y, m, d);
-    rows.push(`<button class="srow ${past ? 'past' : ''} ${tod ? 'today' : ''}" data-act="edit" data-id="${p.id}" data-d="${d}">
+  let lastM = -1;
+  const rows = up.map(({ y, m, d, e }) => {
+    const k = kindOf(e), di = dowIdx(y, m, d), hol = isHoliday(y, m, d), b = bytOf(p.id, y, m, d);
+    const sep = m !== lastM ? `<div class="label" style="margin:14px 2px 4px">${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</div>` : ''; lastM = m;
+    return `${sep}<button class="srow" data-act="edit" data-id="${p.id}" data-d="${d}" data-ym="${y}-${m}">
       <span class="d"><small style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}">${DOW[di]}</small><b>${d}</b></span>
-      <span class="bar" style="background:${k ? KIND[k].c : 'var(--line)'}"></span>
-      <span class="mid"><span class="t" style="display:block">${e ? esc(shiftTitle(e)) || '—' : 'Volno'}</span><span class="k" style="display:block">${e ? esc(shiftSub(e, p)) : (hol ? 'Státní svátek' : '')}</span>${(b => b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : '')(bytOf(p.id, y, m, d))}</span>
-      <span class="h" style="color:${k ? KIND[k].c : 'var(--muted)'}">${e && hoursOf(e) ? fmtH(hoursOf(e)) + ' h' : ''}</span></button>`);
-  }
-  const empty = !hasData(ymKey(y, m));
-  return `<header class="top"><div><div class="eyebrow">${MONTHS[m]} ${y} · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div><h1>Moje směny</h1></div>
+      <span class="bar" style="background:${KIND[k].c}"></span>
+      <span class="mid"><span class="t" style="display:block">${esc(shiftTitle(e)) || '—'}</span><span class="k" style="display:block">${esc(shiftSub(e, p))}${hol ? ' · svátek' : ''}</span>${b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : ''}</span>
+      <span class="h" style="color:${KIND[k].c}">${hoursOf(e) ? fmtH(hoursOf(e)) + ' h' : ''}</span></button>`;
+  }).join('');
+  return `<div class="homeTop"><header class="top"><div><div class="eyebrow">Služby DD Boskovice · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div><h1>Moje směny</h1></div>
     <div class="row"><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
-    <button class="avatar" data-act="tab" data-tab="more" aria-label="Profil">${esc(initials(p.name))}</button></div></header>
-    ${monthBanner()}
-    ${empty ? emptyMonth() : `${hero}${stats}<div class="label">Rozpis · ${MONTHS[m]}</div><div class="stack" style="gap:8px">${rows.join('') || '<div class="empty">Tento měsíc nemáš žádné směny.</div>'}</div>`}`;
+    <button class="avatar" data-act="tab" data-tab="more" aria-label="Profil">${esc(initials(p.name))}</button></div></header>${hero}
+    <div class="label" style="margin-bottom:0">Nadcházející služby</div></div>
+    <div class="stack" style="gap:8px">${rows || '<div class="empty">Žádné nadcházející služby.</div>'}</div>`;
 }
 function dur(h) { const mm = Math.round(h * 60); const hh = Math.floor(mm / 60), r = mm % 60; return hh ? `${hh} h ${r} min` : `${r} min`; }
 function emptyMonth() {
@@ -907,11 +911,76 @@ function flatsFor(y, m, d) {
   return { byFlat, unassigned, off, missing };
 }
 
+/* ---------- profil ---------- */
+function statsFor(pid, y, m) {
+  const p = person(pid), n = dim(y, m), r = { shifts: 0, hours: 0, pvvc: 0, ps: 0, nahr: 0, full: 0, aft: 0, wknd: 0, hol: 0, fond: fondOf(pid, y, m), has: hasData(ymKey(y, m)) };
+  for (let d = 1; d <= n; d++) {
+    const e = getE(pid, y, m, d); if (!e) continue;
+    r.pvvc += num(e.pvvc); r.ps += num(e.ps); r.nahr += num(e.nahr);
+    if (isShift(e)) { r.shifts++; kindOf(e) === 'V' ? r.full++ : r.aft++; if (dowIdx(y, m, d) >= 5) r.wknd++; if (isHoliday(y, m, d)) r.hol++; }
+  }
+  r.hours = r.pvvc + r.ps + r.nahr; r.over = r.hours - r.fond;
+  const pre = ymKey(y, m);
+  r.escort = (S.events || []).filter(ev => ev.date.startsWith(pre) && escortOf(ev) === p.name).length;
+  r.swaps = (S.swaps || []).filter(s => s.status === 'approved' && (s.from === pid || s.to === pid) && (s.fromDate.startsWith(pre) || (s.toDate || '').startsWith(pre))).length;
+  return r;
+}
+function profHead(p) {
+  const mate = p.byt ? S.staff.filter(x => x.byt === p.byt && x.id !== p.id).map(x => x.name).join(', ') : '';
+  return `<div class="profhead"><span class="avatar big">${esc(initials(p.name))}</span><div><h1 style="font-size:26px">${esc(p.name)}</h1>
+    <div class="muted small">${p.byt ? `Byt ${p.byt}${mate ? ' · s ' + esc(mate) : ''}` : 'Střídá se na bytech'}</div></div></div>`;
+}
+const monthSw = (y, m) => `<div class="msw"><button class="iconbtn" data-act="mprev" aria-label="Předchozí měsíc">‹</button><b>${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</b><button class="iconbtn" data-act="mnext" aria-label="Další měsíc">›</button></div>`;
+const tile = (k, v, c) => `<div class="ptile"><div class="k">${k}</div><div class="v" ${c ? `style="color:${c}"` : ''}>${v}</div></div>`;
+function ring(r) {
+  const tot = Math.max(r.hours, r.fond) || 1, C = 2 * Math.PI * 52;
+  let off = 0; const seg = (v, col) => { const l = v / tot * C; const s = `<circle cx="64" cy="64" r="52" fill="none" stroke="${col}" stroke-width="14" stroke-dasharray="${l} ${C - l}" stroke-dashoffset="${-off}" transform="rotate(-90 64 64)"/>`; off += l; return s; };
+  return `<svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Odpracováno ${fmtH(r.hours)} z ${r.fond} hodin"><circle cx="64" cy="64" r="52" fill="none" stroke="var(--card2)" stroke-width="14"/>${seg(r.pvvc, '#6EA8FE')}${seg(r.ps, '#B79CFF')}${seg(r.nahr, '#F28BB0')}
+    <text x="64" y="62" text-anchor="middle" fill="#F2F1F5" font-size="24" font-weight="800">${fmtH(r.hours)}</text><text x="64" y="82" text-anchor="middle" fill="#A3A1AD" font-size="12">z ${r.fond} h</text></svg>`;
+}
+function profA(p) { // Přehled měsíce
+  const r = statsFor(p.id, UI.y, UI.m);
+  return `${monthSw(UI.y, UI.m)}
+    <div class="card row" style="gap:16px;align-items:center">${ring(r)}<div class="stack" style="gap:6px;flex:1">
+      <div class="lg"><i style="background:#6EA8FE"></i>Přímá (PVVČ)<b>${fmtH(r.pvvc)} h</b></div>
+      <div class="lg"><i style="background:#B79CFF"></i>Související (PS)<b>${fmtH(r.ps)} h</b></div>
+      <div class="lg"><i style="background:#F28BB0"></i>Náhrady<b>${fmtH(r.nahr)} h</b></div>
+      <div class="lg" style="border-top:1px solid var(--line);padding-top:6px">${r.over > 0 ? 'Přesčasy' : r.over < 0 ? 'Chybí' : 'Přesčasy'}<b style="color:${r.over > 0 ? 'var(--amber)' : r.over < 0 ? 'var(--pink)' : 'var(--green)'}">${fmtH(Math.abs(r.over))} h</b></div></div></div>
+    <div class="pgrid">${tile('Služeb', r.shifts)}${tile('Celodenních 12 h', r.full)}${tile('Odpoledních', r.aft)}${tile('Víkendových', r.wknd, 'var(--wkendTxt)')}${tile('Ve svátek', r.hol, 'var(--holidayTxt)')}${tile('Doprovod na akce', r.escort)}${tile('Výměn', r.swaps)}${tile('Fond', r.fond + ' h')}</div>`;
+}
+function profB(p) { // Rok v číslech
+  const y = UI.y, M = [...Array(12)].map((_, m) => statsFor(p.id, y, m));
+  const sum = k => M.reduce((a, r) => a + r[k], 0), mx = Math.max(1, ...M.map(r => Math.max(r.hours, r.has ? r.fond : 0)));
+  const bars = M.map((r, m) => `<div class="ybar ${m === now.getMonth() && y === now.getFullYear() ? 'cur' : ''}"><div class="ystack" style="height:${(r.hours / mx * 100).toFixed(1)}%">
+      <i style="flex:${r.nahr};background:#F28BB0"></i><i style="flex:${r.ps};background:#B79CFF"></i><i style="flex:${r.pvvc};background:#6EA8FE"></i></div><small>${MONTHS[m].slice(0, 2)}</small></div>`).join('');
+  const rows = M.map((r, m) => r.has ? `<tr><td>${MONTHS[m]}</td><td>${r.shifts}</td><td>${fmtH(r.hours)} h</td><td>${r.wknd + r.hol}</td><td style="color:${r.over > 0 ? 'var(--amber)' : r.over < 0 ? 'var(--pink)' : 'var(--green)'}">${r.over > 0 ? '+' : ''}${fmtH(r.over)}</td></tr>` : '').join('');
+  return `<div class="msw"><button class="iconbtn" data-act="yprev" aria-label="Předchozí rok">‹</button><b>Rok ${y}</b><button class="iconbtn" data-act="ynext" aria-label="Další rok">›</button></div>
+    <div class="g3" style="margin-bottom:10px">${tile('Hodin celkem', fmtH(sum('hours')))}${tile('Služeb', sum('shifts'))}${tile('Víkendy + svátky', sum('wknd') + sum('hol'))}</div>
+    <div class="card"><div class="ychart">${bars}</div>
+      <div class="legend" style="margin:10px 0 0"><span><i style="background:#6EA8FE"></i>PVVČ ${fmtH(sum('pvvc'))} h</span><span><i style="background:#B79CFF"></i>PS ${fmtH(sum('ps'))} h</span><span><i style="background:#F28BB0"></i>Náhr. ${fmtH(sum('nahr'))} h</span></div></div>
+    <div class="card" style="margin-top:10px;padding:8px 12px"><table class="ytab"><thead><tr><th>Měsíc</th><th>Služeb</th><th>Hodin</th><th>Ví+Sv</th><th>±Fond</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">Žádná data</td></tr>'}</tbody></table></div>`;
+}
+function profC(p) { // Karta vychovatele: další služby + srovnání s minulým měsícem
+  const y = UI.y, m = UI.m, py = m ? y : y - 1, pm = (m + 11) % 12, a = statsFor(p.id, y, m), b = statsFor(p.id, py, pm);
+  const find = test => { const t = new Date(now); for (let i = 0; i < 120; i++) { t.setDate(t.getDate() + 1); const yy = t.getFullYear(), mm = t.getMonth(), dd = t.getDate(), e = getE(p.id, yy, mm, dd); if (isShift(e) && test(yy, mm, dd)) return { yy, mm, dd, e }; } return null; };
+  const nx = [['Další služba', find(() => true)], ['Další víkend', find((yy, mm, dd) => dowIdx(yy, mm, dd) >= 5)], ['Další svátek ve službě', find(isHoliday)]];
+  const cmp = (lbl, k, unit = '') => { const d = a[k] - b[k]; return `<tr><td>${lbl}</td><td>${fmtH(b[k])}${unit}</td><td><b>${fmtH(a[k])}${unit}</b></td><td style="color:${d > 0 ? 'var(--green)' : d < 0 ? 'var(--pink)' : 'var(--muted)'}">${d > 0 ? '▲ ' + fmtH(d) : d < 0 ? '▼ ' + fmtH(-d) : '='}</td></tr>`; };
+  return `<div class="stack" style="gap:8px">${nx.map(([l, x]) => `<div class="card row" style="justify-content:space-between;padding:12px 14px"><span class="muted small">${l}</span><b>${x ? `${DOW[dowIdx(x.yy, x.mm, x.dd)]} ${x.dd}. ${x.mm + 1}. · ${esc(fmtTime(x.e.time))}` : '—'}</b></div>`).join('')}</div>
+    ${monthSw(y, m)}
+    <div class="card" style="padding:8px 12px"><table class="ytab"><thead><tr><th></th><th>${MONTHS[pm].slice(0, 3)}</th><th>${MONTHS[m].slice(0, 3)}</th><th></th></tr></thead><tbody>
+      ${cmp('Služeb', 'shifts')}${cmp('Hodin', 'hours', ' h')}${cmp('Přímá PVVČ', 'pvvc', ' h')}${cmp('Související PS', 'ps', ' h')}${cmp('Náhrady', 'nahr', ' h')}${cmp('Víkendy', 'wknd')}${cmp('Svátky', 'hol')}${cmp('Doprovod na akce', 'escort')}</tbody></table></div>
+    <div class="card row" style="justify-content:space-between;margin-top:10px"><span>Fond ${MONTHS[m]}</span><b>${fmtH(a.hours)} / ${a.fond} h · <span style="color:${a.over > 0 ? 'var(--amber)' : a.over < 0 ? 'var(--pink)' : 'var(--green)'}">${a.over > 0 ? 'přesčas ' + fmtH(a.over) : a.over < 0 ? 'chybí ' + fmtH(-a.over) : 'v pořádku'}</span></b></div>`;
+}
 function renderMore() {
-  const me = person(S.me);
-  return `<header class="top"><div><div class="eyebrow">Nastavení</div><h1>Více</h1></div></header>
+  const me = person(S.me), v = UI.profVar || 'A';
+  return `<header class="top"><div><div class="eyebrow">Můj profil</div></div></header>
+    ${profHead(me)}
+    <div class="seg" style="margin:4px 0 12px"><button class="${v === 'A' ? 'on' : ''}" data-act="profVar" data-v="A">A · Měsíc</button><button class="${v === 'B' ? 'on' : ''}" data-act="profVar" data-v="B">B · Rok</button><button class="${v === 'C' ? 'on' : ''}" data-act="profVar" data-v="C">C · Karta</button></div>
+    ${({ A: profA, B: profB, C: profC })[v](me)}
+    <div class="label">Nastavení</div>
     <div class="list">
-      <button class="li" data-act="pickme_open"><span class="avatar" style="width:40px;height:40px">${esc(initials(me?.name))}</span><span class="grow">${me ? esc(me.name) : 'Nevybráno'}<div class="sub">Kdo jsem · ${me ? (me.byt ? 'Byt ' + me.byt : 'střídá') : 'vyber se'}</div></span><span class="muted">›</span></button>
+      <button class="li" data-act="pickme_open"><span class="grow">Změnit uživatele<div class="sub">Do přihlášení účtem – vyber, kdo jsi</div></span><span class="muted">›</span></button>
+      ${isAdmin() ? '' : `<button class="li" data-act="adminOn"><span class="grow">Režim správce<div class="sub">Nahrávání a úpravy rozpisu – chráněno PINem</div></span><span class="muted">›</span></button>`}
     </div>
     ${isAdmin() ? `<div class="label">Správa</div>
     <div class="list">
@@ -922,9 +991,9 @@ function renderMore() {
       <button class="li" data-act="testDate"><span class="grow">Testovací dnešek<div class="sub">${TEST_DATE ? 'Zapnuto: ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : 'Vypnuto – skutečné datum'}</div></span><span class="muted">›</span></button>
       <button class="li" data-act="reset"><span class="grow" style="color:#FF9A9A">Smazat vše a začít znovu</span></button>
       <button class="li" data-act="adminOff"><span class="grow">Vypnout režim správce</span></button>
-    </div>` : `<div class="label">Správa</div><div class="list"><button class="li" data-act="adminOn"><span class="grow">Režim správce<div class="sub">Nahrávání a úpravy rozpisu – chráněno PINem</div></span><span class="muted">›</span></button></div>`}
+    </div>` : ''}
     <div class="label">Novinky</div>
-    <div class="card cl">${CHANGELOG.map(c => `<h4>Verze ${c.v} · ${c.date}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</div>
+    <details class="card cl"><summary>Verze ${VERSION} – co je nového</summary>${CHANGELOG.map(c => `<h4>Verze ${c.v} · ${c.date}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</details>
     <div class="ver">Směny DD · verze ${VERSION} · data jen v tomto zařízení${TEST_DATE ? ' · TEST dnešek ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : ''}</div>`;
 }
 
@@ -1227,7 +1296,10 @@ document.addEventListener('click', ev => {
     case 'pickme_open': openPicker('pickme', 'Kdo jsem'); break;
     case 'pickview': openPicker('setview', 'Zobrazit rozpis'); break;
     case 'setview': UI.view = el.dataset.id; closeSheet(); render(); break;
-    case 'edit': openDay(el.dataset.id, +el.dataset.d); break;
+    case 'edit': if (el.dataset.ym) { const [y, m] = el.dataset.ym.split('-').map(Number); UI.y = y; UI.m = m; } openDay(el.dataset.id, +el.dataset.d); break;
+    case 'profVar': UI.profVar = el.dataset.v; render(); break;
+    case 'yprev': UI.y--; render(); break;
+    case 'ynext': UI.y++; render(); break;
     case 'editShift': if (isAdmin()) openEdit(el.dataset.id, +el.dataset.d); break;
     case 'saveDay': saveDay(false); break;
     case 'delDay': saveDay(true); break;
