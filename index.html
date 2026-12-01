@@ -187,6 +187,18 @@ details.cl summary{font-weight:700;cursor:pointer;list-style:none;min-height:24p
 .notif{display:flex;align-items:center;gap:12px;background:var(--card);border:0;border-radius:16px;padding:10px 12px;width:100%;text-align:left;min-height:58px;font-size:14px}
 .notif .grow{flex:1;display:flex;flex-direction:column;gap:2px}.notif .sub{font-size:11px;color:var(--muted)}
 .notif.unread{background:#2E2D35;font-weight:600}.udot{width:9px;height:9px;border-radius:5px;background:var(--red);flex:none}
+.noauth nav.tabs{display:none}
+.authwrap{max-width:380px;margin:0 auto;padding:calc(var(--safe-top) + 40px) 8px 40px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.authlogo{width:84px;height:84px;border-radius:24px;background:var(--card);display:flex;align-items:center;justify-content:center;margin:0 auto 4px}
+.authh{font-size:26px;margin:0 0 10px}
+.authwrap .field{text-align:left}.btn.wide{width:100%}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1C1B20}
+.author{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:6px 0}.author::before,.author::after{content:'';flex:1;height:1px;background:var(--line)}
+.linkbtn{border:0;background:none;color:var(--amber);font-weight:600;font-size:14px;padding:8px 2px;min-height:44px}
+.autherr{background:#3A2326;color:#FF9A9A;border-radius:12px;padding:10px 12px;font-size:14px}
+.authinfo{background:color-mix(in srgb, var(--green) 16%, transparent);color:var(--green);border-radius:12px;padding:10px 12px;font-size:14px}
+.spinner{width:36px;height:36px;border-radius:50%;border:3px solid var(--card2);border-top-color:var(--amber);margin:20px auto 0;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .track.empty{border:1px solid #6A3035;background:#2C2124}
 .flats .track{height:52px;border-radius:14px;background:var(--card)}
 .flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
@@ -253,8 +265,15 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.14';
+const VERSION = '2.00';
 const CHANGELOG = [
+  { v: '2.00', date: '1. 12. 2026', items: [
+    'Přihlášení přes Google nebo e-mail a heslo (s ověřením e-mailu)',
+    'Data ve Firebase – rozpis, akce, výměny a oznámení se sdílí mezi všemi',
+    'Správce (domovboskovice@gmail.com) nahrává rozpis a přiřazuje e-maily vychovatelům',
+    'Funguje i offline, změny se odešlou po připojení',
+    'Nová adresa: dd-boskovice-31bf7.web.app'
+  ]},
   { v: '1.14', date: '1. 12. 2026', items: [
     'Nová akce: výchozí „Odeslat vychovatelům“ – tlačítko Odeslat, akce čeká, kdo ji vezme',
     'Oznámení: zvoneček s počtem nepřečtených, po otevření detail akce s tlačítkem Beru',
@@ -546,8 +565,8 @@ function takeEvent() {
 
 /* ---------- oznámení a odznaky ---------- */
 function notify(to, type, ref, text) { (S.notifs ??= []).push({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6), to, type, ref, text, created: Date.now(), read: false }); }
-function clearNotifs(ref) { S.notifs = (S.notifs || []).filter(n => !(n.ref === ref && n.type === 'event' && n.text.startsWith('Hledá se'))); }
-const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me).sort((a, b) => b.created - a.created);
+function clearNotifs(ref) { /* žádosti o doprovod se skryjí samy, když akce už není otevřená */ }
+const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me && !(n.type === 'event' && n.text.startsWith('Hledá se') && (S.events || []).find(e => e.id === n.ref)?.status !== 'open')).sort((a, b) => b.created - a.created);
 const unreadCount = () => myNotifs().filter(n => !n.read).length;
 function bellBtn() {
   const c = unreadCount();
@@ -632,6 +651,7 @@ function applySwap(sw) {
   if (!isShift(ea) || !isFree(B.id, sw.fromDate)) return 'Směna se mezitím změnila – výměnu nejde provést.';
   if (sw.toDate && (!isShift(eb) || !isFree(A.id, sw.toDate))) return 'Směna kolegy se mezitím změnila – výměnu nejde provést.';
   // byt zůstává stejný jako u původní směny (stálý vychovatel → jeho byt)
+  S.swapTag ??= {}; for (const k of [sw.fromDate, sw.toDate].filter(Boolean)) S.swapTag[k.slice(0, 7)] = sw.id;
   setD(B.id, sw.fromDate, { ...ea, byt: num(ea.byt) || A.byt || 0 }); setD(A.id, sw.fromDate, null);
   if (sw.toDate) { setD(A.id, sw.toDate, { ...eb, byt: num(eb.byt) || B.byt || 0 }); setD(B.id, sw.toDate, null); }
   return '';
@@ -700,7 +720,7 @@ function saveSwap() {
 }
 function decideSwap(id, status) {
   const sw = (S.swaps || []).find(x => x.id === id); if (!sw) return;
-  if (status === 'approved') { const err = applySwap(sw); if (err) { toast(err); return; } }
+  if (status === 'approved') { SAVE_HOLD++; const err = applySwap(sw); SAVE_HOLD--; if (err) { toast(err); return; } }
   sw.status = status; sw.decided = Date.now();
   if (status !== 'cancelled') notify(sw.from, 'swap', sw.id, `${person(sw.to).name} ${status === 'approved' ? 'souhlasí s výměnou' : 'odmítá výměnu'} ${fmtDk(sw.fromDate)}`);
   save(); render();
@@ -709,39 +729,197 @@ function decideSwap(id, status) {
 const swapBadge = () => (S.swaps || []).filter(s => s.status === 'pending' && s.to === S.me).length;
 
 /* ---------- stav ---------- */
-let S = load();
-function load() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {}
-  return { staff: DEFAULT_STAFF, entries: { '2026-11': seedNovember(), '2026-12': seedDecember() }, fonds: { '2026-12': { ...FOND_DEC } }, me: null, seeded: true, seedDec: true };
-}
-function ensureEvents() {
-  let ch = false;
-  if (!S.events) { S.events = seedEvents(); ch = true; }
-  if (!S.seedDec) { if (!hasData('2026-12')) S.entries['2026-12'] = seedDecember(); S.fonds ??= {}; S.fonds['2026-12'] ??= { ...FOND_DEC }; S.seedDec = true; ch = true; }
-  if (ch) save();
-}
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Uložení selhalo – plné úložiště?'); } }
+/* =========================================================
+   Firebase: přihlášení, role a synchronizace dat
+   ========================================================= */
+const ADMIN_EMAILS = ['domovboskovice@gmail.com'];
+const APP_URL = 'https://dd-boskovice-31bf7.web.app';
+const VIEW_KEY = 'smenyDD.viewAs';
+const CLOUD = { state: 'loading', user: null, email: '', admin: false, myStaff: null, lastSynced: {}, unsubs: [], notifUnsub: null, started: false, err: '', info: '', monthPicked: false };
+let S = { staff: [], entries: {}, fonds: {}, events: [], swaps: [], notifs: [], swapTag: {}, me: null };
+const isAdmin = () => CLOUD.admin;
 
-// testovací „dnešek“ (RRRR-MM-DD); prázdné = skutečné datum. Výchozí 20. 11. 2026 kvůli testování.
+// stabilní JSON (seřazené klíče) – pro porovnání, co se změnilo
+function stable(v) {
+  if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+const clean = o => JSON.parse(JSON.stringify(o));
+function docsFromS() {
+  const out = {};
+  if (S.staff.length || CLOUD.lastSynced['meta/staff']) out['meta/staff'] = { list: S.staff, emails: Object.fromEntries(S.staff.filter(p => p.email).map(p => [p.email.trim().toLowerCase(), p.id])) };
+  for (const ym of Object.keys(S.entries)) { const d = { entries: S.entries[ym] || {}, fonds: S.fonds?.[ym] || {} }; if (S.swapTag?.[ym]) d.lastSwap = S.swapTag[ym]; out['roster/' + ym] = d; }
+  for (const e of S.events || []) out['events/' + e.id] = e;
+  for (const s of S.swaps || []) out['swaps/' + s.id] = s;
+  for (const n of S.notifs || []) out['notifs/' + n.id] = n;
+  return out;
+}
+// zápis jen toho, co se změnilo, jednou dávkou (kvůli pravidlům u výměn)
+let SAVE_HOLD = 0; // během složené změny (výměna) se zapisuje až na konci jednou dávkou
+function save() {
+  if (SAVE_HOLD || CLOUD.state !== 'ready' || !window.FB) return;
+  const { db, doc, writeBatch } = FB;
+  const cur = docsFromS(), batch = writeBatch(db), touched = [];
+  for (const [path, data] of Object.entries(cur)) {
+    const j = stable(data);
+    if (CLOUD.lastSynced[path] === j) continue;
+    if (!CLOUD.admin) {
+      if (path === 'meta/staff') continue;
+      if (path.startsWith('roster/')) { const prev = CLOUD.lastSynced[path] ? JSON.parse(CLOUD.lastSynced[path]).lastSwap : undefined; if (!data.lastSwap || data.lastSwap === prev) continue; }
+    }
+    batch.set(doc(db, ...path.split('/')), clean(data)); touched.push([path, CLOUD.lastSynced[path]]); CLOUD.lastSynced[path] = j;
+  }
+  for (const path of Object.keys(CLOUD.lastSynced)) if (path.startsWith('events/') && !(path in cur)) { batch.delete(doc(db, ...path.split('/'))); touched.push([path, CLOUD.lastSynced[path]]); delete CLOUD.lastSynced[path]; }
+  if (!touched.length) return;
+  batch.commit().catch(e => {
+    console.error('Firestore', e);
+    for (const [p, old] of touched) { if (old === undefined) delete CLOUD.lastSynced[p]; else CLOUD.lastSynced[p] = old; }
+    toast(e.code === 'permission-denied' ? 'Na tuto změnu nemáš oprávnění' : 'Uložení se nepovedlo – zkus to znovu');
+  });
+}
+let renderQ = 0;
+const scheduleRender = () => { cancelAnimationFrame(renderQ); renderQ = requestAnimationFrame(() => { if (!CLOUD.monthPicked && Object.keys(S.entries).length) { pickMonth(); CLOUD.monthPicked = true; } render(); }); };
+function unsubAll() { CLOUD.unsubs.forEach(u => { try { u(); } catch (e) {} }); CLOUD.unsubs = []; if (CLOUD.notifUnsub) { CLOUD.notifUnsub(); CLOUD.notifUnsub = null; } CLOUD.started = false; CLOUD.lastSynced = {}; }
+
+window.cloudBoot = function () {
+  if (location.hostname.endsWith('github.io')) return;
+  const { auth, onAuthStateChanged, getRedirectResult } = FB;
+  getRedirectResult(auth).catch(e => { CLOUD.err = authErr(e); render(); });
+  onAuthStateChanged(auth, user => {
+    unsubAll();
+    S = { staff: [], entries: {}, fonds: {}, events: [], swaps: [], notifs: [], swapTag: {}, me: null };
+    CLOUD.user = user; CLOUD.email = (user?.email || '').toLowerCase(); CLOUD.myStaff = null;
+    CLOUD.admin = !!user && user.emailVerified && ADMIN_EMAILS.includes(CLOUD.email);
+    if (!user) { CLOUD.state = 'signedOut'; render(); return; }
+    if (!user.emailVerified) { CLOUD.state = 'verify'; render(); return; }
+    CLOUD.state = 'loading'; render();
+    listenStaff();
+  });
+};
+function listenStaff() {
+  const { db, doc, onSnapshot } = FB;
+  CLOUD.unsubs.push(onSnapshot(doc(db, 'meta', 'staff'), snap => {
+    const d = snap.exists() ? snap.data() : null;
+    S.staff = d?.list || [];
+    if (d) CLOUD.lastSynced['meta/staff'] = stable({ list: d.list || [], emails: d.emails || {} });
+    CLOUD.myStaff = d?.emails?.[CLOUD.email] || null;
+    if (!CLOUD.admin && !CLOUD.myStaff) { CLOUD.state = 'pending'; unsubAll(); render(); return; }
+    const prevMe = S.me;
+    if (CLOUD.myStaff) S.me = CLOUD.myStaff;
+    else { const v = localStorage.getItem(VIEW_KEY); S.me = S.staff.some(p => p.id === v) ? v : null; }
+    CLOUD.state = 'ready';
+    if (!CLOUD.started) startListeners();
+    if (S.me !== prevMe) listenNotifs();
+    scheduleRender();
+  }, err => { console.warn(err); CLOUD.state = 'pending'; render(); }));
+}
+function syncCollection(name, apply) {
+  const { db, collection, onSnapshot } = FB;
+  CLOUD.unsubs.push(onSnapshot(collection(db, name), snap => {
+    for (const ch of snap.docChanges()) {
+      const path = name + '/' + ch.doc.id;
+      if (ch.type === 'removed') delete CLOUD.lastSynced[path]; else CLOUD.lastSynced[path] = stable(ch.doc.data());
+    }
+    apply(snap.docs);
+    scheduleRender();
+  }, err => console.warn(name, err)));
+}
+function startListeners() {
+  CLOUD.started = true;
+  syncCollection('roster', docs => {
+    S.entries = {}; S.fonds = {}; S.swapTag = {};
+    for (const d of docs) { const x = d.data(); S.entries[d.id] = x.entries || {}; S.fonds[d.id] = x.fonds || {}; if (x.lastSwap) S.swapTag[d.id] = x.lastSwap; }
+  });
+  syncCollection('events', docs => { S.events = docs.map(d => ({ ...d.data(), id: d.id })); });
+  syncCollection('swaps', docs => { S.swaps = docs.map(d => ({ ...d.data(), id: d.id })); });
+}
+function listenNotifs() {
+  if (CLOUD.notifUnsub) { CLOUD.notifUnsub(); CLOUD.notifUnsub = null; }
+  if (!S.me) return;
+  const { db, collection, query, where, onSnapshot } = FB;
+  const me = S.me;
+  CLOUD.notifUnsub = onSnapshot(query(collection(db, 'notifs'), where('to', '==', me)), snap => {
+    for (const ch of snap.docChanges()) { const p = 'notifs/' + ch.doc.id; if (ch.type === 'removed') delete CLOUD.lastSynced[p]; else CLOUD.lastSynced[p] = stable(ch.doc.data()); }
+    const mine = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    S.notifs = [...mine, ...(S.notifs || []).filter(n => n.to !== me && !mine.some(x => x.id === n.id))];
+    scheduleRender();
+  }, err => console.warn('notifs', err));
+}
+
+/* ---------- přihlášení ---------- */
+function authErr(e) {
+  const c = e?.code || '';
+  return ({ 'auth/invalid-credential': 'Špatný e-mail nebo heslo.', 'auth/wrong-password': 'Špatné heslo.', 'auth/user-not-found': 'Účet s tímto e-mailem neexistuje.',
+    'auth/email-already-in-use': 'Účet s tímto e-mailem už existuje – přihlas se.', 'auth/weak-password': 'Heslo musí mít aspoň 6 znaků.', 'auth/invalid-email': 'Neplatný e-mail.',
+    'auth/too-many-requests': 'Příliš mnoho pokusů, zkus to za chvíli.', 'auth/network-request-failed': 'Chybí připojení k internetu.', 'auth/popup-closed-by-user': '' })[c] ?? ('Přihlášení se nepovedlo (' + (c || e?.message || 'chyba') + ').');
+}
+const authShell = inner => `<div class="authwrap"><div class="authlogo">${'<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'}</div><h1 class="authh">Služby DD Boskovice</h1>${inner}${CLOUD.err ? `<div class="autherr">${esc(CLOUD.err)}</div>` : ''}${CLOUD.info ? `<div class="authinfo">${esc(CLOUD.info)}</div>` : ''}</div>`;
+function renderAuth() {
+  const st = CLOUD.state;
+  if (location.hostname.endsWith('github.io')) return authShell(`<p class="muted">Aplikace se přestěhovala na novou adresu s přihlášením.</p>
+    <a class="btn primary wide" href="${APP_URL}">Otevřít novou aplikaci</a>
+    <p class="muted small">Na iPhonu ji pak přidej na plochu znovu (Sdílet → Přidat na plochu) a tuhle starou ikonu smaž.</p>
+    ${localStorage.getItem(KEY) ? '<button class="btn wide" data-act="exportLegacy">Stáhnout zálohu dat z tohoto zařízení</button>' : ''}`);
+  if (st === 'loading') return authShell('<div class="spinner" aria-label="Načítám"></div><p class="muted">Načítám…</p>');
+  if (st === 'verify') return authShell(`<p>Na <b>${esc(CLOUD.user?.email)}</b> jsme poslali odkaz pro ověření e-mailu. Klikni na něj a pak se sem vrať.</p>
+    <button class="btn primary wide" data-act="authCheck">Už jsem ověřil(a)</button><button class="btn wide" data-act="authResend">Poslat odkaz znovu</button><button class="btn wide" data-act="authOut">Odhlásit</button>`);
+  if (st === 'pending') return authShell(`<p>Jsi přihlášen(a) jako <b>${esc(CLOUD.user?.email)}</b>.</p><div class="card small" style="text-align:left;line-height:1.5">Tvůj účet zatím není přiřazený k žádnému vychovateli. Požádej správce, aby tvůj e-mail doplnil v aplikaci (Lidé a byty). Pak stačí aplikaci znovu otevřít.</div>
+    <button class="btn wide" data-act="authOut">Odhlásit</button>`);
+  return authShell(`<button class="btn gbtn wide" data-act="authGoogle"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Přihlásit přes Google</button>
+    <div class="author"><span>nebo e-mailem</span></div>
+    <div class="field"><label for="aMail">E-mail</label><input id="aMail" type="email" autocomplete="username" inputmode="email"></div>
+    <div class="field"><label for="aPass">Heslo</label><input id="aPass" type="password" autocomplete="current-password"></div>
+    <button class="btn primary wide" data-act="authLogin">Přihlásit</button>
+    <div class="row" style="justify-content:space-between;margin-top:6px"><button class="linkbtn" data-act="authRegister">Vytvořit účet</button><button class="linkbtn" data-act="authReset">Zapomenuté heslo</button></div>`);
+}
+async function authAction(a) {
+  const { auth } = FB; CLOUD.err = ''; CLOUD.info = '';
+  const mail = () => ($('#aMail')?.value || '').trim(), pass = () => $('#aPass')?.value || '';
+  try {
+    if (a === 'authGoogle') { const p = new FB.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); await FB.signInWithRedirect(auth, p); return; }
+    if (a === 'authLogin') await FB.signInWithEmailAndPassword(auth, mail(), pass());
+    if (a === 'authRegister') { if (!mail() || pass().length < 6) { CLOUD.err = 'Vyplň e-mail a heslo (aspoň 6 znaků).'; render(); return; } const c = await FB.createUserWithEmailAndPassword(auth, mail(), pass()); await FB.sendEmailVerification(c.user); }
+    if (a === 'authReset') { if (!mail()) { CLOUD.err = 'Napiš nahoru svůj e-mail.'; render(); return; } await FB.sendPasswordResetEmail(auth, mail()); CLOUD.info = 'Odkaz pro nastavení hesla jsme poslali na ' + mail() + '.'; render(); }
+    if (a === 'authResend') { await FB.sendEmailVerification(auth.currentUser); CLOUD.info = 'Odkaz jsme poslali znovu.'; render(); }
+    if (a === 'authCheck') { await FB.reload(auth.currentUser); if (auth.currentUser.emailVerified) { await auth.currentUser.getIdToken(true); location.reload(); } else { CLOUD.err = 'E-mail zatím není ověřený.'; render(); } }
+    if (a === 'authOut') { await FB.signOut(auth); }
+  } catch (e) { CLOUD.err = authErr(e); render(); }
+}
+function exportLegacy() {
+  const raw = localStorage.getItem(KEY); if (!raw) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+  a.download = 'smeny-dd-zaloha-stara-aplikace.json'; document.body.appendChild(a); a.click(); a.remove();
+}
+/* ---------- první naplnění databáze (jen správce) ---------- */
+function seedCloud(what) {
+  if (!isAdmin()) return;
+  if (what === 'roster') {
+    if (!S.staff.length) S.staff = DEFAULT_STAFF.map(p => ({ ...p, email: '' }));
+    S.entries['2026-11'] ??= seedNovember(); S.entries['2026-12'] ??= seedDecember();
+    S.fonds['2026-12'] = { ...FOND_DEC, ...(S.fonds['2026-12'] || {}) };
+    save(); toast('Lidé a rozpis listopad + prosinec nahrány');
+  }
+  if (what === 'events') { const have = new Set(S.events.map(e => e.id)); S.events.push(...seedEvents().filter(e => !have.has(e.id))); save(); toast('Ukázkové akce nahrány'); }
+  render();
+}
+
+// testovací „dnešek“ (RRRR-MM-DD) – jen pro správce; prázdné = skutečné datum
 const TEST_KEY = 'smenyDD.testDate';
-const TEST_DATE = (() => { try { const v = localStorage.getItem(TEST_KEY); return v === null ? '2026-11-20' : v; } catch (e) { return ''; } })();
+const TEST_DATE = (() => { try { return localStorage.getItem(TEST_KEY) || ''; } catch (e) { return ''; } })();
 const now = new Date();
 if (/^\d{4}-\d{2}-\d{2}$/.test(TEST_DATE)) { const [ty, tm, tdd] = TEST_DATE.split('-').map(Number); now.setFullYear(ty, tm - 1, tdd); }
 const UI = { tab: 'home', y: now.getFullYear(), m: now.getMonth(), view: null, flatDay: null };
 // když aktuální měsíc nemá data, ukaž poslední měsíc s daty
-(function pickMonth() {
+function pickMonth() {
   const k = ymKey(UI.y, UI.m);
   if (!hasData(k)) {
     const keys = Object.keys(S.entries).filter(hasData).sort();
     if (keys.length) { const [y, m] = keys[keys.length - 1].split('-').map(Number); UI.y = y; UI.m = m - 1; }
   }
-})();
+}
 function hasData(k) { const e = S.entries[k]; return !!e && Object.values(e).some(p => Object.keys(p).length); }
 const person = id => S.staff.find(p => p.id === id);
-const isAdmin = () => !!S.admin;
 const fondOf = (pid, y, m) => S.fonds?.[ymKey(y, m)]?.[pid] ?? person(pid)?.fond ?? 160;
 const getE = (pid, y, m, d) => S.entries[ymKey(y, m)]?.[pid]?.[d] || null;
 function setE(pid, y, m, d, e) {
@@ -760,6 +938,10 @@ function render() {
   const nb = $('#swBadge'), cnt = S.me ? swapBadge() : 0; nb.textContent = cnt; nb.classList.toggle('hidden', !cnt);
   updateAppBadge();
   const app = $('#app');
+  const authed = CLOUD.state === 'ready' && !location.hostname.endsWith('github.io');
+  document.body.classList.toggle('noauth', !authed);
+  if (!authed) { app.innerHTML = renderAuth(); return; }
+  if (isAdmin() && !S.staff.length) { app.innerHTML = renderSetup(); return; }
   if (!S.me && UI.tab !== 'more') { app.innerHTML = renderWelcome(); return; }
   app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, swaps: renderSwaps, more: renderMore })[UI.tab]();
   if (UI.tab === 'flats') mountStrip(false);
@@ -771,9 +953,16 @@ function render() {
 }
 
 function renderWelcome() {
-  return `<header class="top"><div><div class="eyebrow">Dětský domov</div><h1>Směny</h1></div></header>
-  <div class="card"><h2>Kdo jsi?</h2><p class="muted small" style="margin:6px 0 0">Vyber se ze seznamu. Aplikace ti pak ukáže tvoje směny. Změnit to jde kdykoliv ve Více.</p></div>
+  return `<header class="top"><div><div class="eyebrow">Správce · ${esc(CLOUD.email)}</div><h1>Zobrazit jako</h1></div></header>
+  <div class="card"><p class="muted small" style="margin:0">Jako správce nejsi přiřazený k žádnému vychovateli. Vyber, čí pohled chceš vidět – změnit to jde v Profilu.</p></div>
   ${peopleList('pickme')}`;
+}
+function renderSetup() {
+  return `<header class="top"><div><div class="eyebrow">Správce · ${esc(CLOUD.email)}</div><h1>Nastavení databáze</h1></div></header>
+  <div class="card stack"><p style="margin:0">Databáze je zatím prázdná. Nahraj výchozí lidi a rozpis z Excelu (listopad a prosinec), nebo obnov zálohu ze staré aplikace.</p>
+    <button class="btn primary" data-act="seedRoster">Nahrát lidi a rozpis (listopad + prosinec)</button>
+    <button class="btn" data-act="importJson">Obnovit ze zálohy (.json)</button>
+    <button class="btn" data-act="authOut">Odhlásit</button></div>`;
 }
 
 function peopleList(act) {
@@ -1075,8 +1264,8 @@ function renderMore() {
     <div class="label">Nastavení</div>
     <div class="list">
       <button class="li" data-act="enableNotif"><span class="grow">Oznámení a odznak na ikoně<div class="sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Povoleno' : 'Klepni pro povolení') : 'Funguje po instalaci na plochu'}</div></span><span class="muted">›</span></button>
-      <button class="li" data-act="pickme_open"><span class="grow">Změnit uživatele<div class="sub">Do přihlášení účtem – vyber, kdo jsi</div></span><span class="muted">›</span></button>
-      ${isAdmin() ? '' : `<button class="li" data-act="adminOn"><span class="grow">Režim správce<div class="sub">Nahrávání a úpravy rozpisu – chráněno PINem</div></span><span class="muted">›</span></button>`}
+      ${isAdmin() ? `<button class="li" data-act="pickme_open"><span class="grow">Zobrazit jako<div class="sub">Pohled vybraného vychovatele (jen správce)</div></span><span class="muted">›</span></button>` : ''}
+      <button class="li" data-act="authOut"><span class="grow">Odhlásit se<div class="sub">${esc(CLOUD.email)}${isAdmin() ? ' · správce' : ''}</div></span><span class="muted">›</span></button>
     </div>
     ${isAdmin() ? `<div class="label">Správa</div>
     <div class="list">
@@ -1085,12 +1274,11 @@ function renderMore() {
       <button class="li" data-act="exportJson"><span class="grow">Uložit zálohu<div class="sub">Stáhne soubor .json se vším</div></span><span class="muted">›</span></button>
       <button class="li" data-act="importJson"><span class="grow">Obnovit ze zálohy</span><span class="muted">›</span></button>
       <button class="li" data-act="testDate"><span class="grow">Testovací dnešek<div class="sub">${TEST_DATE ? 'Zapnuto: ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : 'Vypnuto – skutečné datum'}</div></span><span class="muted">›</span></button>
-      <button class="li" data-act="reset"><span class="grow" style="color:#FF9A9A">Smazat vše a začít znovu</span></button>
-      <button class="li" data-act="adminOff"><span class="grow">Vypnout režim správce</span></button>
+      <button class="li" data-act="seedEvents"><span class="grow">Nahrát ukázkové akce<div class="sub">Zubař, doktor, logopedie… do listopadu</div></span><span class="muted">›</span></button>
     </div>` : ''}
     <div class="label">Novinky</div>
     <details class="card cl"><summary>Verze ${VERSION} – co je nového</summary>${CHANGELOG.map(c => `<h4>Verze ${c.v} · ${c.date}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</details>
-    <div class="ver">Směny DD · verze ${VERSION} · data jen v tomto zařízení${TEST_DATE ? ' · TEST dnešek ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : ''}</div>`;
+    <div class="ver">Služby DD Boskovice · verze ${VERSION}${TEST_DATE ? ' · TEST dnešek ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : ''}</div>`;
 }
 
 /* ---------- spodní panely ---------- */
@@ -1185,9 +1373,10 @@ function saveDay(del) {
 function openPicker(act, title) { openSheet(`<h3>${title}</h3>${peopleList(act)}`); }
 
 function openPeople() {
-  openSheet(`<h3>Lidé a byty</h3><p class="muted small" style="margin:4px 0 10px">Byt 0 = střídá se. Fond je měsíční fond pracovní doby.</p>
+  openSheet(`<h3>Lidé a byty</h3><p class="muted small" style="margin:4px 0 10px">E-mail = účet, kterým se vychovatel přihlásí (Google nebo e-mail). Střídá = bez stálého bytu. Fond je výchozí měsíční fond.</p>
     <div class="stack" id="pplRows">${S.staff.map(p => `<div class="card row" style="padding:10px" data-pid="${p.id}">
-      <input aria-label="Jméno" value="${esc(p.name)}" data-f="name" style="flex:1;min-width:0;background:none;border:0;font-weight:600;font-size:16px">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><input aria-label="Jméno" value="${esc(p.name)}" data-f="name" style="background:none;border:0;font-weight:600;font-size:16px;padding:0">
+      <input aria-label="E-mail pro přihlášení" type="email" placeholder="e-mail pro přihlášení" value="${esc(p.email || '')}" data-f="email" style="background:var(--card2);border:0;border-radius:8px;padding:6px 8px;font-size:14px;min-width:0"></div>
       <select aria-label="Byt" data-f="byt" style="background:var(--card2);border:0;border-radius:10px;padding:8px;min-height:40px">${[0, 1, 2, 3, 4, 5].map(b => `<option value="${b}" ${p.byt === b ? 'selected' : ''}>${b ? 'Byt ' + b : 'Střídá'}</option>`).join('')}</select>
       <input aria-label="Fond" type="number" value="${p.fond}" data-f="fond" style="width:62px;background:var(--card2);border:0;border-radius:10px;padding:8px;min-height:40px">
     </div>`).join('')}</div>
@@ -1199,6 +1388,7 @@ function savePeople() {
     const nm = row.querySelector('[data-f=name]').value.trim();
     if (nm) p.name = nm;
     p.byt = +row.querySelector('[data-f=byt]').value; p.fond = num(row.querySelector('[data-f=fond]').value) || 160;
+    p.email = (row.querySelector('[data-f=email]').value || '').trim().toLowerCase();
   });
   save(); closeSheet(); render(); toast('Uloženo');
 }
@@ -1368,10 +1558,15 @@ function exportJson() {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 async function importJson(file) {
+  if (!isAdmin()) return;
   try {
     const j = JSON.parse(await file.text()); const d = j.data || j;
     if (!d.staff || !d.entries) throw 0;
-    S = d; save(); render(); toast('Záloha obnovena');
+    S.staff = d.staff.map(p => ({ ...p, email: p.email || (S.staff.find(x => x.id === p.id)?.email || '') }));
+    Object.assign(S.entries, d.entries); S.fonds = { ...(S.fonds || {}), ...(d.fonds || {}) };
+    const have = new Set(S.events.map(e => e.id)); S.events.push(...(d.events || []).filter(e => !have.has(e.id)));
+    const hs = new Set(S.swaps.map(e => e.id)); S.swaps.push(...(d.swaps || []).filter(e => !hs.has(e.id)));
+    save(); render(); toast('Záloha nahrána do Firebase');
   } catch (e) { toast('Neplatný soubor zálohy'); }
 }
 
@@ -1389,7 +1584,7 @@ document.addEventListener('click', ev => {
   if (a === 'closeScrim') { if (ev.target === el) closeSheet(); return; }
   switch (a) {
     case 'tab': UI.tab = el.dataset.tab; render(); window.scrollTo(0, 0); break;
-    case 'pickme': S.me = el.dataset.id; save(); closeSheet(); render(); break;
+    case 'pickme': if (isAdmin()) { S.me = el.dataset.id; try { localStorage.setItem(VIEW_KEY, S.me); } catch (e) {} listenNotifs(); } closeSheet(); render(); break;
     case 'pickme_open': openPicker('pickme', 'Kdo jsem'); break;
     case 'pickview': openPicker('setview', 'Zobrazit rozpis'); break;
     case 'setview': UI.view = el.dataset.id; closeSheet(); render(); break;
@@ -1412,7 +1607,6 @@ document.addEventListener('click', ev => {
     case 'addPerson': { const nm = prompt('Příjmení nového vychovatele:'); if (nm && nm.trim()) { const id = slug(nm); if (!person(id)) S.staff.push({ id, name: nm.trim(), byt: 0, fond: 160 }); save(); openPeople(); } break; }
     case 'exportJson': exportJson(); break;
     case 'importJson': $('#fileJson').click(); break;
-    case 'reset': if (confirm('Opravdu smazat všechna data v tomto zařízení?')) { localStorage.removeItem(KEY); S = load(); S.me = null; save(); UI.tab = 'home'; render(); } break;
     case 'testDate': {
       const v = prompt('Testovací dnešek ve tvaru RRRR-MM-DD (prázdné = skutečné datum):', TEST_DATE);
       if (v === null) break;
@@ -1428,12 +1622,6 @@ document.addEventListener('click', ev => {
     case 'swapApprove': decideSwap(el.dataset.sw, 'approved'); break;
     case 'swapReject': decideSwap(el.dataset.sw, 'rejected'); break;
     case 'swapCancel': decideSwap(el.dataset.sw, 'cancelled'); break;
-    case 'adminOn': {
-      if (!S.adminPin) { const a = prompt('Nastav PIN správce (alespoň 4 číslice):'); if (!a || !/^\d{4,}$/.test(a)) { a !== null && toast('PIN musí mít aspoň 4 číslice'); break; } S.adminPin = a; }
-      else { const a = prompt('PIN správce:'); if (a === null) break; if (a !== S.adminPin) { toast('Špatný PIN'); break; } }
-      S.admin = true; save(); render(); toast('Režim správce zapnut'); break;
-    }
-    case 'adminOff': S.admin = false; save(); render(); toast('Režim správce vypnut'); break;
     case 'fab': {
       const dk = UI.tab === 'flats' && UI.flatDay ? dKey(UI.y, UI.m, UI.flatDay) : todayKey();
       openSheet(`<h3>Co chceš přidat?</h3><div class="stack" style="margin-top:14px">
@@ -1448,20 +1636,48 @@ document.addEventListener('click', ev => {
     case 'openNotif': openNotif(el.dataset.n); break;
     case 'readAll': myNotifs().forEach(n => n.read = true); save(); closeSheet(); render(); break;
     case 'enableNotif': enableNotifications(); break;
+    case 'authGoogle': case 'authLogin': case 'authRegister': case 'authReset': case 'authResend': case 'authCheck': case 'authOut': authAction(a); break;
+    case 'exportLegacy': exportLegacy(); break;
+    case 'seedRoster': seedCloud('roster'); break;
+    case 'seedEvents': seedCloud('events'); break;
     case 'close': closeSheet(); break;
   }
 });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aPass') authAction('authLogin'); });
 $('#fileXlsx').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; f && handleXlsx(f); });
 $('#fileJson').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; f && importJson(f); });
 
-ensureEvents();
 render();
+setTimeout(() => { if (!window.FB && !location.hostname.endsWith('github.io')) { CLOUD.err = 'Nepodařilo se načíst přihlášení – zkontroluj připojení k internetu.'; CLOUD.state = 'signedOut'; render(); } }, 12000);
 setInterval(() => {
   const t = new Date(); now.setHours(t.getHours(), t.getMinutes(), t.getSeconds());
   if (UI.tab === 'flats' && $('#flatBody') && isToday(UI.y, UI.m, UI.flatDay)) $('#flatBody').innerHTML = flatBody(UI.y, UI.m, UI.flatDay);
 }, 30000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, reload } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+if (!location.hostname.endsWith('github.io')) {
+  const host = location.hostname;
+  const app = initializeApp({
+    apiKey: 'AIzaSyCr8AAKa_H3nobj11pjAThZxrVazI1xPQs',
+    // přihlášení přes vlastní doménu hostingu (kvůli Safari na iPhonu)
+    authDomain: (host.endsWith('.web.app') || host.endsWith('.firebaseapp.com')) ? host : 'dd-boskovice-31bf7.firebaseapp.com',
+    projectId: 'dd-boskovice-31bf7',
+    storageBucket: 'dd-boskovice-31bf7.firebasestorage.app',
+    messagingSenderId: '153676360334',
+    appId: '1:153676360334:web:0e1b88fa6d0b60fd3377df'
+  });
+  const auth = getAuth(app); auth.languageCode = 'cs';
+  let db;
+  try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+  catch (e) { db = initializeFirestore(app, {}); }
+  window.FB = { auth, db, doc, collection, query, where, onSnapshot, writeBatch, onAuthStateChanged, GoogleAuthProvider, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, reload };
+  window.cloudBoot();
 }
 </script>
 </body>

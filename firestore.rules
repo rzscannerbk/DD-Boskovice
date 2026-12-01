@@ -1,0 +1,56 @@
+rules_version = '2';
+// Služby DD Boskovice – pravidla zabezpečení
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function isAdmin() { return signedIn() && email() in ['domovboskovice@gmail.com']; }
+    function staffPath() { return /databases/$(db)/documents/meta/staff; }
+    // id vychovatele podle e-mailu přihlášeného (null = nikdo)
+    function myStaff() { return signedIn() && exists(staffPath()) ? get(staffPath()).data.emails.get(email(), null) : null; }
+    function isUser() { return isAdmin() || myStaff() != null; }
+
+    // lidé, byty a e-maily – čte každý schválený, mění jen správce
+    match /meta/staff {
+      allow read: if isUser();
+      allow write: if isAdmin();
+    }
+
+    // rozpis po měsících – mění správce; vychovatel jen při schválení výměny, která mu patří
+    match /roster/{ym} {
+      allow read: if isUser();
+      allow write: if isAdmin();
+      allow update: if isUser()
+        && request.resource.data.get('lastSwap', '') != resource.data.get('lastSwap', '')
+        && getAfter(/databases/$(db)/documents/swaps/$(request.resource.data.lastSwap)).data.status == 'approved'
+        && getAfter(/databases/$(db)/documents/swaps/$(request.resource.data.lastSwap)).data.to == myStaff();
+    }
+
+    // akce (zubař, doktor…) – zakládá každý za sebe, upravuje autor nebo správce, „Beru“ smí každý
+    match /events/{id} {
+      allow read: if isUser();
+      allow create: if isAdmin() || (isUser() && request.resource.data.by == myStaff());
+      allow update, delete: if isAdmin() || (isUser() && resource.data.by == myStaff());
+      allow update: if isUser()
+        && resource.data.get('status', '') == 'open'
+        && request.resource.data.status == 'taken'
+        && request.resource.data.with == myStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'with', 'takenAt']);
+    }
+
+    // výměny – žádá autor za sebe, rozhoduje kolega, zrušit může autor
+    match /swaps/{id} {
+      allow read: if isUser();
+      allow create: if isAdmin() || (isUser() && request.resource.data.from == myStaff());
+      allow update: if isAdmin() || (isUser() && (resource.data.to == myStaff() || resource.data.from == myStaff()));
+    }
+
+    // oznámení – vidí jen adresát, posílat smí každý schválený
+    match /notifs/{id} {
+      allow read: if isAdmin() || (isUser() && resource.data.to == myStaff());
+      allow create: if isUser();
+      allow update: if isUser() && resource.data.to == myStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+    }
+  }
+}
