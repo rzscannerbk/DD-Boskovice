@@ -205,6 +205,10 @@ details.cl summary{font-weight:700;cursor:pointer;list-style:none;min-height:24p
 .qrbtn svg,.qrbig svg{display:block;width:100%;height:100%}
 .qrbig{width:min(72vw,280px);aspect-ratio:1;margin:0 auto;background:#fff;border-radius:18px;padding:12px}
 .qrurl{text-align:center;font-weight:700;margin:12px 0 4px;color:var(--soft);word-break:break-all}
+.swchip{display:inline-flex;margin-top:6px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:color-mix(in srgb, var(--teal) 18%, transparent);color:var(--teal)}
+.track.swapped .fill{background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.18) 0 6px, transparent 6px 14px)!important}
+.cell{position:relative}.cswap{position:absolute;top:3px;right:5px;font-style:normal;font-size:11px;font-weight:800;color:var(--teal)}
+.swnote2{margin-top:10px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb, var(--teal) 14%, transparent);color:var(--teal);font-size:13px;font-weight:600;line-height:1.45}
 .track.empty{border:1px solid #6A3035;background:#2C2124}
 .flats .track{height:52px;border-radius:14px;background:var(--card)}
 .flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
@@ -271,8 +275,11 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.02';
+const VERSION = '2.03';
 const CHANGELOG = [
+  { v: '2.03', date: '1. 12. 2026', items: [
+    'Vyměněné služby jsou označené ⇄ s tím, kdo službu měl původně (Byty, Směny, Měsíc i detail dne)'
+  ]},
   { v: '2.02', date: '1. 12. 2026', items: [
     'Zákaz přibližování (pinch to zoom i dvojité klepnutí) v celé aplikaci',
     'Textová pole už při psaní nepřibližují obrazovku'
@@ -739,6 +746,18 @@ function decideSwap(id, status) {
   save(); render();
   toast(status === 'approved' ? 'Výměna schválena – rozpis upraven' : status === 'rejected' ? 'Výměna odmítnuta' : 'Žádost zrušena');
 }
+// služba převzatá výměnou → { sw, from: jméno původního vychovatele }
+function swapOf(pid, y, m, d) {
+  if (!isShift(getE(pid, y, m, d))) return null;
+  const k = dKey(y, m, d);
+  for (const sw of S.swaps || []) {
+    if (sw.status !== 'approved') continue;
+    if (sw.to === pid && sw.fromDate === k) return { sw, from: person(sw.from)?.name || '?' };
+    if (sw.from === pid && sw.toDate === k) return { sw, from: person(sw.to)?.name || '?' };
+  }
+  return null;
+}
+const swapTag = x => x ? `<span class="swchip">⇄ výměna · původně ${esc(x.from)}</span>` : '';
 const swapBadge = () => (S.swaps || []).filter(s => s.status === 'pending' && s.to === S.me).length;
 
 /* ---------- stav ---------- */
@@ -1023,7 +1042,7 @@ function renderHome() {
     const b = bytOf(p.id, ty, tm, td), L = b ? eventsOn(ty, tm, td, b) : [];
     hero = `<section class="hero" data-act="edit" data-id="${p.id}" data-d="${td}" data-ym="${ty}-${tm}">
       <div class="when"><span>Dnes · ${DOW_LONG[dowIdx(ty, tm, td)]} ${td}. ${tm + 1}.</span>${running ? '<span class="chip" style="background:var(--amber);color:#1C1B20">TEĎ</span>' : ''}</div>
-      <div class="big">${esc(shiftTitle(e))}</div><div class="sub">${esc(shiftSub(e, p))}</div>
+      <div class="big">${esc(shiftTitle(e))}</div><div class="sub">${esc(shiftSub(e, p))}</div>${swapTag(swapOf(p.id, ty, tm, td))}
       ${tt ? `<div class="prog"><div style="width:${pct}%"></div></div>` : ''}
       <div class="foot"><span>${b ? 'Byt ' + b : 'Bez bytu'}</span><span>${left}</span></div>
       ${L.length ? `<div class="heroev"><div class="small" style="color:var(--amber);font-weight:700;margin-bottom:6px">DNES NA BYTĚ ${b}</div>${evChips(L)}</div>` : ''}</section>`;
@@ -1040,7 +1059,7 @@ function renderHome() {
     return `${sep}<button class="srow ${ps ? 'past' : ''} ${!ps && idx === past.length ? 'firstup' : ''}" data-act="edit" data-id="${p.id}" data-d="${d}" data-ym="${y}-${m}">
       <span class="d"><small style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}">${DOW[di]}</small><b>${d}</b></span>
       <span class="bar" style="background:${KIND[k].c}"></span>
-      <span class="mid"><span class="t" style="display:block">${esc(shiftTitle(e)) || '—'}</span><span class="k" style="display:block">${esc(shiftSub(e, p))}${hol ? ' · svátek' : ''}</span>${b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : ''}</span>
+      <span class="mid"><span class="t" style="display:block">${esc(shiftTitle(e)) || '—'}</span><span class="k" style="display:block">${esc(shiftSub(e, p))}${hol ? ' · svátek' : ''}</span>${swapTag(swapOf(p.id, y, m, d))}${b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : ''}</span>
       <span class="h" style="color:${KIND[k].c}">${hoursOf(e) ? fmtH(hoursOf(e)) + ' h' : ''}</span></button>`;
   }).join('');
   return `<div class="homeTop"><header class="top"><div><div class="eyebrow">Služby DD Boskovice · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div><h1>Moje směny</h1></div>
@@ -1067,7 +1086,7 @@ function renderMonth() {
     const e = getE(id, y, m, d), k = kindOf(e);
     pv += num(e?.pvvc); ps += num(e?.ps); na += num(e?.nahr);
     const cls = [isHoliday(y, m, d) ? 'hol' : dowIdx(y, m, d) >= 5 ? 'we' : '', isToday(y, m, d) ? 'today' : ''].join(' ');
-    cells += `<button class="cell ${cls}" data-act="edit" data-id="${id}" data-d="${d}" aria-label="${d}. ${MONTHS_GEN[m]}"><span class="n">${d}</span><span class="tag" style="background:${k ? KIND[k].c : 'transparent'}">${k && k !== 'X' ? k : (e?.note === 'x' ? '×' : '')}</span><span class="evdots">${(b => b ? eventsOn(y, m, d, b).slice(0, 3).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}"></i>`).join('') : '')(bytOf(id, y, m, d))}</span></button>`;
+    cells += `<button class="cell ${cls}" data-act="edit" data-id="${id}" data-d="${d}" aria-label="${d}. ${MONTHS_GEN[m]}">${swapOf(id, y, m, d) ? '<i class="cswap" aria-label="výměna">⇄</i>' : ''}<span class="n">${d}</span><span class="tag" style="background:${k ? KIND[k].c : 'transparent'}">${k && k !== 'X' ? k : (e?.note === 'x' ? '×' : '')}</span><span class="evdots">${(b => b ? eventsOn(y, m, d, b).slice(0, 3).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}"></i>`).join('') : '')(bytOf(id, y, m, d))}</span></button>`;
   }
   const total = pv + ps + na, fond = fondOf(id, y, m), fondMonth = S.fonds?.[ymKey(y, m)]?.[id] != null;
   const hol = [...Array(n)].filter((_, i) => isHoliday(y, m, i + 1) && dowIdx(y, m, i + 1) < 5).length;
@@ -1117,8 +1136,10 @@ function flatBody(y, m, d) {
     const t = parseTime(it.e.time) || [9, 9 + (num(it.e.pvvc) || 8)];
     const col = it.p.byt ? 'var(--blue)' : 'var(--teal)';
     const done = isT ? Math.max(0, Math.min(100, (h - t[0]) / (t[1] - t[0]) * 100)) : 0;
-    const rest = !isT || !parseTime(it.e.time) ? '' : h < t[0] ? `začíná za ${dur(t[0] - h)}` : h < t[1] ? `zbývá ${dur(t[1] - h)}` : 'skončila';
-    return `<button class="track ${b % 2 ? 'odd' : ''}" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(label)} – ${esc(it.p.name)}"><span class="blabel"><span>${esc(label)}</span>${label && b ? `<span class="bicons">${eventsOn(y, m, d, b).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}" title="${ev.time} ${(EVT[ev.type] || EVT.jine).l}">${evIcon(ev.type, 11)}</i>`).join('')}</span>` : ''}</span><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${done ? `<i class="done" style="width:${done.toFixed(1)}%"></i>` : ''}<span class="l1"><b>${esc(it.p.name)}</b><span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span>${rest ? `<span class="l2">${rest}</span>` : ''}</span></button>`;
+    const sx = swapOf(it.p.id, y, m, d);
+    const rest0 = !isT || !parseTime(it.e.time) ? '' : h < t[0] ? `začíná za ${dur(t[0] - h)}` : h < t[1] ? `zbývá ${dur(t[1] - h)}` : 'skončila';
+    const rest = [sx ? `⇄ původně ${esc(sx.from)}` : '', rest0].filter(Boolean).join(' · ');
+    return `<button class="track ${b % 2 ? 'odd' : ''} ${sx ? 'swapped' : ''}" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(label)} – ${esc(it.p.name)}"><span class="blabel"><span>${esc(label)}</span>${label && b ? `<span class="bicons">${eventsOn(y, m, d, b).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}" title="${ev.time} ${(EVT[ev.type] || EVT.jine).l}">${evIcon(ev.type, 11)}</i>`).join('')}</span>` : ''}</span><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${done ? `<i class="done" style="width:${done.toFixed(1)}%"></i>` : ''}<span class="l1"><b>${esc(it.p.name)}</b><span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span>${rest ? `<span class="l2">${rest}</span>` : ''}</span></button>`;
   };
   const rows = [1, 2, 3, 4, 5].map(b => F.byFlat[b].length
       ? F.byFlat[b].map((it, i) => row(it, i ? '' : `Byt ${b}`, b)).join('')
@@ -1332,7 +1353,7 @@ function openDay(pid, d) {
   const bb = bytOf(pid, y, m, d) || (!e && p.byt) || 0, evs = bb ? eventsOn(y, m, d, bb) : [];
   const dk = dKey(y, m, d), future = dk >= todayKey();
   const shift = e && k ? `<div class="card daycard" style="border-left:4px solid ${KIND[k].c}">
-      <div class="big2">${esc(shiftTitle(e)) || '—'}</div><div class="muted small">${esc(shiftSub(e, p))}</div>
+      <div class="big2">${esc(shiftTitle(e)) || '—'}</div><div class="muted small">${esc(shiftSub(e, p))}</div>${(x => x ? `<div class="swnote2">⇄ Převzato výměnou – původně ${esc(x.from)}${x.sw.note ? `<br><span class="muted">„${esc(x.sw.note)}“</span>` : ''}</div>` : '')(swapOf(pid, y, m, d))}
       ${hoursOf(e) ? `<div class="g3" style="margin-top:10px"><div><div class="k">PVVČ</div><div class="v2">${fmtH(num(e.pvvc))} h</div></div><div><div class="k">PS</div><div class="v2">${fmtH(num(e.ps))} h</div></div><div><div class="k">Náhrada</div><div class="v2">${fmtH(num(e.nahr))} h</div></div></div>` : ''}</div>`
     : `<div class="card daycard"><div class="big2">Volno</div></div>`;
   const canSwap = pid === S.me && isShift(e) && future;
