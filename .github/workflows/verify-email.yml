@@ -18,6 +18,7 @@ jobs:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           EMAIL: ${{ inputs.email }}
         run: |
+          echo "::add-mask::$EMAIL"
           echo "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           cd .github/scripts && npm init -y >/dev/null && npm i firebase-admin@12 --silent >/dev/null 2>&1
