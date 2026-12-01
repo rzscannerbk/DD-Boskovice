@@ -168,7 +168,7 @@ h2{margin:0;font-size:16px;font-weight:700}
 .flats .track{height:52px;border-radius:14px;background:var(--card)}
 .flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
 .axis{margin:0}
-#flatBody{min-height:70vh}
+#flatBody{min-height:70vh;will-change:transform;transform-origin:50% 30%}
 #flatBody.slideL{animation:slL .22s ease}#flatBody.slideR{animation:slR .22s ease}
 @keyframes slL{from{opacity:.3;transform:translateX(24px)}to{opacity:1;transform:none}}
 @keyframes slR{from{opacity:.3;transform:translateX(-24px)}to{opacity:1;transform:none}}
@@ -230,8 +230,11 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.10';
+const VERSION = '1.11';
 const CHANGELOG = [
+  { v: '1.11', date: '1. 12. 2026', items: [
+    'Byty: swipe mezi dny jako posouvání karet – den jede za prstem, odjede a přijede další'
+  ]},
   { v: '1.10', date: '1. 12. 2026', items: [
     'Panely se zavírají klepnutím na čárku nahoře, stažením dolů nebo swipem od okraje obrazovky',
     'Oprava: pole Datum a Čas v nové akci už nepřetéká z obrazovky'
@@ -835,14 +838,42 @@ function mountStrip(smooth) {
   const sel = st.querySelector('.dbtn.sel') || btns[0];
   st.scrollTo({ left: sel.offsetLeft + sel.offsetWidth / 2 - half, behavior: smooth ? 'smooth' : 'instant' });
   let cur = btns.indexOf(sel), raf = 0;
-  const body = $('#flatBody'); let sx = 0, sy = 0;
-  body.ontouchstart = e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; };
-  body.ontouchend = e => {
-    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const nb = btns[Math.max(0, Math.min(btns.length - 1, cur + (dx < 0 ? 1 : -1)))];
-    body.classList.remove('slideL', 'slideR'); void body.offsetWidth; body.classList.add(dx < 0 ? 'slideL' : 'slideR');
-    st.scrollTo({ left: nb.offsetLeft + nb.offsetWidth / 2 - half, behavior: 'smooth' });
+  // swipe mezi dny jako posouvání karet: obsah jede za prstem, odjede a z druhé strany přijede další den
+  const body = $('#flatBody'); let sx = 0, sy = 0, dx = 0, axis = null, busy = false;
+  const W = () => body.offsetWidth || window.innerWidth;
+  const setT = (x, anim) => {
+    body.style.transition = anim ? 'transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s' : 'none';
+    body.style.transform = x ? `translateX(${x}px) rotate(${(x / W() * 2.5).toFixed(2)}deg) scale(${(1 - Math.min(.05, Math.abs(x) / W() * .08)).toFixed(3)})` : '';
+    body.style.opacity = x ? Math.max(.35, 1 - Math.abs(x) / W() * .9) : '';
+  };
+  body.ontouchstart = e => { if (busy) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; axis = null; };
+  body.addEventListener('touchmove', e => {
+    if (busy) return;
+    const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+    if (!axis) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.2) axis = 'x'; else if (Math.abs(my) > 10) axis = 'y'; }
+    if (axis !== 'x') return;
+    e.preventDefault();
+    dx = mx;
+    const edgeEnd = (dx < 0 && cur >= btns.length - 1) || (dx > 0 && cur <= 0);
+    setT(edgeEnd ? dx * .25 : dx, false);
+  }, { passive: false });
+  body.ontouchend = () => {
+    if (busy || axis !== 'x') return;
+    const dir = dx < 0 ? 1 : -1, next = cur + dir;
+    if (Math.abs(dx) < W() * .22 || next < 0 || next >= btns.length) { setT(0, true); return; }
+    busy = true;
+    setT(-dir * W() * 1.05, true);
+    setTimeout(() => {
+      // přepnout den bez čekání na posun pásu
+      btns[cur].classList.remove('sel'); btns[next].classList.add('sel'); cur = next;
+      const [yy, mm, dd] = btns[next].dataset.date.split('-').map(Number);
+      UI.y = yy; UI.m = mm; UI.flatDay = dd;
+      body.innerHTML = flatBody(yy, mm, dd);
+      setT(dir * W() * .6, false); void body.offsetWidth;
+      setT(0, true);
+      st.scrollTo({ left: btns[next].offsetLeft + btns[next].offsetWidth / 2 - half, behavior: 'smooth' });
+      setTimeout(() => { busy = false; }, 260);
+    }, 200);
   };
   st.onscroll = () => {
     cancelAnimationFrame(raf);
