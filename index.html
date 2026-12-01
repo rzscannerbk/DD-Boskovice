@@ -147,6 +147,11 @@ h2{margin:0;font-size:16px;font-weight:700}
 .bytchips{display:flex;gap:8px}
 .bytchips button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:800;font-size:16px}
 .bytchips button.on{background:var(--amber);border-color:var(--amber);color:#1C1B20}
+.nbadge{position:absolute;top:-2px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.swcard{display:flex;flex-direction:column;gap:6px}
+.swline{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}
+.swnote{background:var(--card2);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--soft);white-space:pre-line}
+.field textarea{resize:vertical}
 .track.empty{border:1px solid #6A3035;background:#2C2124}
 .flats .track{height:52px;border-radius:14px;background:var(--card)}
 .flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
@@ -164,7 +169,7 @@ h2{margin:0;font-size:16px;font-weight:700}
 .li .sub{font-size:12px;color:var(--muted)}
 /* nav – ikony dole, bez prázdného pruhu */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;align-items:flex-start;background:rgba(35,34,40,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid #303036;padding:7px 8px max(6px, calc(var(--safe-bot) - 16px));z-index:20}
-nav.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:11px;min-width:64px;min-height:44px;padding-top:2px}
+nav.tabs button{position:relative;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:11px;min-width:56px;min-height:44px;padding-top:2px}
 nav.tabs button.on{color:var(--amber);font-weight:700}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:flex;align-items:flex-end;justify-content:center}
@@ -195,6 +200,7 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
   <button data-tab="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Směny</button>
   <button data-tab="month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/></svg>Měsíc</button>
   <button data-tab="flats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Byty</button>
+  <button data-tab="swaps"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>Výměny<span class="nbadge hidden" id="swBadge"></span></button>
   <button data-tab="more"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>Více</button>
 </nav>
 
@@ -208,8 +214,14 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.06';
+const VERSION = '1.07';
 const CHANGELOG = [
+  { v: '1.07', date: '1. 12. 2026', items: [
+    'Rozpis na prosinec 2026 (přepsaný z Excelu, součty sedí)',
+    'Fond pracovní doby zvlášť pro každý měsíc',
+    'Nová záložka Výměny: žádost s popisem, souhlas kolegy, po schválení se směny prohodí',
+    'Červený odznak u Výměn, když na tebe čeká žádost'
+  ]},
   { v: '1.06', date: '1. 12. 2026', items: [
     'Plánované akce: zubař, doktor, logopedie, OSPOD, psycholog, jiné',
     'Byty: seznam akcí dne, tečky akcí na řádcích bytů, doprovod podle služby',
@@ -431,6 +443,131 @@ function saveEvent(del) {
   save(); closeSheet(); render(); toast('Akce uložena');
 }
 
+/* ---------- prosinec 2026 přepsaný z fotek (ověřit importem Excelu) ---------- */
+function seedDecember() {
+  const W = '09.00-21.00', O = '12.30-22.00', M = '11.30-21.00', T = '12.00-21.30';
+  // [den, doba, PVVČ, PS, náhr, byt, poznámka]
+  const D = {
+    'navratil': [[2,O,7,3],[3,O,7,3],[7,O,7,5],[8,O,7,3],[11,O,7,3],[12,W,12],[13,W,12],[22,O,7,3],[25,W,12],[27,W,12],[30,W,12]],
+    'vaculova': [[1,O,7,3],[4,O,7,3],[5,W,12],[6,W,12],[9,O,7,3],[10,O,7,3],[14,O,7,5],[15,O,7,3],[23,W,12],[24,W,12],[31,W,12]],
+    'mechackova': [[2,M,7,3],[3,M,7,3],[7,M,7,5],[8,M,7,3],[11,M,7,3],[12,W,12],[13,W,12],[21,M,7,5],[22,M,7,3],[26,W,12],[28,W,12]],
+    'jurekova': [[1,M,7,3],[9,M,7,3],[10,M,7,3],[14,M,7,5],[15,M,7,3],[18,M,7,3],[19,W,12],[20,W,12],[23,W,12],[28,W,12],[29,W,12]],
+    'kukleta': [[1,T,7,3],[4,T,7,3],[5,W,12],[6,W,12],[9,T,7,3],[10,T,7,3],[14,T,7,5],[15,T,7,3],[25,W,12],[27,W,12],[30,W,12]],
+    'kubickova': [[7,T,7,5],[8,T,7,3],[11,T,7,3],[12,W,12],[13,W,12],[16,T,7,3],[17,T,7,3],[21,T,7,5],[22,T,7,3],[26,W,12],[29,W,12],[31,W,12]],
+    'stankova': [[4,M,7,3,0,2],[5,W,12,0,0,2],[6,W,12,0,0,2],[16,O,7,3,0,1],[17,O,7,3,0,1],[26,W,12],[29,W,12],[30,W,12]],
+    'richterova': [[4,O,7,3],[5,W,12],[6,W,12],[8,O,7,3],[16,O,7,3],[17,O,7,3],[21,O,7,5],[22,O,7,3],[25,W,12],[29,W,12]],
+    'racilova': [[1,O,7,3],[9,O,7,3],[10,O,7,3],[14,O,7,5],[15,O,7,3],[18,O,7,3],[19,W,12],[20,W,12],[23,W,12],[24,W,12],[28,W,12]],
+    'bartonek': [[1,M,7,3],[4,M,7,3],[6,W,12],[10,M,7,3],[12,'',0,0,0,0,'?'],[14,M,7,5],[15,M,7,3],[17,M,7,3],[25,W,12],[27,W,12],[31,W,12]],
+    'musilova': [[2,M,7,3],[3,M,7,3],[5,W,12,0,0,0,'?'],[9,M,7,3],[11,M,7,3],[12,W,12],[13,W,12],[21,M,7,5],[22,M,7,3],[26,W,12],[28,W,12],[30,W,12]],
+    'petrasova': [[7,M,7,5,0,5],[8,M,7,3,0,5],[18,O,7,3,0,1],[19,W,12,0,0,1],[20,W,12,0,0,1],[23,W,12],[26,W,12],[28,W,12]],
+    'rezacova': [[2,T,7,3,0,3],[3,T,7,3,0,3],[7,O,7,5,0,4],[16,M,7,3,0,5],[18,M,7,3,0,5],[19,W,12,0,0,5],[20,W,12,0,0,5],[23,W,12],[24,W,12],[30,W,12]],
+    'vichtova': [[3,O,7,3,0,4],[11,O,7,3,0,4],[12,W,12,0,0,4],[13,W,12,0,0,4],[16,M,7,3,0,2],[17,M,7,3,0,2],[21,O,7,5,0,1],[27,W,12],[29,W,12],[31,W,12]],
+    'oplustilova': [[2,O,7,3,0,4],[18,T,7,3,0,3],[19,W,12,0,0,3],[20,W,12,0,0,3],[27,W,12],[31,W,12]]
+  };
+  const out = {};
+  for (const [pid, rows] of Object.entries(D)) {
+    out[pid] = {};
+    for (const [d, time, pvvc = 0, ps = 0, nahr = 0, byt = 0, note = ''] of rows) out[pid][d] = { time, pvvc, ps, nahr, byt, note };
+  }
+  return out;
+}
+// fond pracovní doby za prosinec (řádek Fond v Excelu)
+const FOND_DEC = { navratil: 122, vaculova: 122, mechackova: 122, jurekova: 122, kukleta: 122, kubickova: 134, stankova: 90,
+  richterova: 110, racilova: 122, bartonek: 110, musilova: 134, petrasova: 92, rezacova: 112, vichtova: 112, oplustilova: 68 };
+
+/* ---------- výměny směn ---------- */
+const parseD = k => k.split('-').map(Number); // 'RRRR-MM-DD' → [y, m(1-12), d]
+const entD = (pid, k) => { const [y, m, d] = parseD(k); return getE(pid, y, m - 1, d); };
+const setD = (pid, k, e) => { const [y, m, d] = parseD(k); setE(pid, y, m - 1, d, e); };
+const fmtDk = k => { const [y, m, d] = parseD(k); return `${DOW[dowIdx(y, m - 1, d)]} ${d}. ${m}.`; };
+const todayKey = () => dKey(now.getFullYear(), now.getMonth(), now.getDate());
+function shiftLabel(e) { return e ? (fmtTime(e.time) || shiftTitle(e)) : 'volno'; }
+// směny daného člověka od dneška na ~60 dní
+function upcomingShifts(pid) {
+  const out = []; const t = new Date(now); t.setHours(0, 0, 0, 0);
+  for (let i = 0; i < 62; i++) { const k = dKey(t.getFullYear(), t.getMonth(), t.getDate()); if (isShift(entD(pid, k))) out.push(k); t.setDate(t.getDate() + 1); }
+  return out;
+}
+const isFree = (pid, k) => !kindOf(entD(pid, k)) || kindOf(entD(pid, k)) === 'X';
+function applySwap(sw) {
+  const A = person(sw.from), B = person(sw.to);
+  const ea = entD(A.id, sw.fromDate), eb = sw.toDate ? entD(B.id, sw.toDate) : null;
+  if (!isShift(ea) || !isFree(B.id, sw.fromDate)) return 'Směna se mezitím změnila – výměnu nejde provést.';
+  if (sw.toDate && (!isShift(eb) || !isFree(A.id, sw.toDate))) return 'Směna kolegy se mezitím změnila – výměnu nejde provést.';
+  // byt zůstává stejný jako u původní směny (stálý vychovatel → jeho byt)
+  setD(B.id, sw.fromDate, { ...ea, byt: num(ea.byt) || A.byt || 0 }); setD(A.id, sw.fromDate, null);
+  if (sw.toDate) { setD(A.id, sw.toDate, { ...eb, byt: num(eb.byt) || B.byt || 0 }); setD(B.id, sw.toDate, null); }
+  return '';
+}
+function swapCard(sw) {
+  const A = person(sw.from), B = person(sw.to); if (!A || !B) return '';
+  const st = { pending: ['Čeká na souhlas', 'var(--amber)'], approved: ['Schváleno', 'var(--green)'], rejected: ['Odmítnuto', '#FF9A9A'], cancelled: ['Zrušeno', 'var(--muted)'] }[sw.status];
+  const mine = sw.from === S.me, forMe = sw.to === S.me;
+  const btns = sw.status !== 'pending' ? '' : forMe
+    ? `<div class="actions"><button class="btn" data-act="swapReject" data-sw="${sw.id}">Odmítnout</button><button class="btn primary" data-act="swapApprove" data-sw="${sw.id}">Souhlasím</button></div>`
+    : mine ? `<div class="actions"><button class="btn" data-act="swapCancel" data-sw="${sw.id}">Zrušit žádost</button></div>` : '';
+  return `<div class="card swcard">
+    <div class="row" style="justify-content:space-between"><b>${esc(A.name)} ⇄ ${esc(B.name)}</b><span class="chip" style="background:color-mix(in srgb, ${st[1]} 20%, transparent);color:${st[1]}">${st[0]}</span></div>
+    <div class="swline"><span class="muted small">${esc(A.name)} dává</span><span>${fmtDk(sw.fromDate)} · ${esc(sw.fromLabel)}</span></div>
+    <div class="swline"><span class="muted small">${esc(B.name)} ${sw.toDate ? 'dává' : 'přebírá'}</span><span>${sw.toDate ? `${fmtDk(sw.toDate)} · ${esc(sw.toLabel)}` : 'nic – jen převzetí směny'}</span></div>
+    ${sw.note ? `<div class="swnote">${esc(sw.note)}</div>` : ''}
+    <div class="muted small" style="margin-top:6px">Zadáno ${new Date(sw.created).toLocaleDateString('cs-CZ')}${sw.decided ? ' · vyřízeno ' + new Date(sw.decided).toLocaleDateString('cs-CZ') : ''}</div>
+    ${btns}</div>`;
+}
+function renderSwaps() {
+  const L = (S.swaps || []).slice().sort((a, b) => b.created - a.created);
+  const forMe = L.filter(s => s.status === 'pending' && s.to === S.me);
+  const mine = L.filter(s => s.status === 'pending' && s.from === S.me);
+  const other = L.filter(s => s.status === 'pending' && s.to !== S.me && s.from !== S.me);
+  const done = L.filter(s => s.status !== 'pending').slice(0, 20);
+  const sec = (t, a) => a.length ? `<div class="label">${t}</div><div class="stack">${a.map(swapCard).join('')}</div>` : '';
+  return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Výměny</h1></div>
+    <button class="btn primary" data-act="newSwap">+ Nová</button></header>
+    ${L.length ? '' : `<div class="card empty"><b>Zatím žádné výměny</b>Vyber svoji směnu, kolegu a napiš popis výměny. Po jeho souhlasu se směny v rozpisu prohodí samy.</div>`}
+    ${sec('Čeká na tvůj souhlas', forMe)}${sec('Moje žádosti', mine)}${sec('Ostatní čekající', other)}${sec('Vyřízené', done)}`;
+}
+function openSwapForm() {
+  const me = person(S.me); const mineK = upcomingShifts(me.id);
+  if (!mineK.length) { toast('Nemáš žádné nadcházející směny'); return; }
+  openSheet(`<h3>Nová výměna</h3><p class="muted small" style="margin:4px 0 12px">Kolega dostane žádost a po jeho souhlasu se směny v rozpisu prohodí.</p>
+    <div class="field"><label for="swFrom">Moje směna, kterou dávám</label><select id="swFrom">${mineK.map(k => `<option value="${k}">${fmtDk(k)} · ${esc(shiftLabel(entD(me.id, k)))}</option>`).join('')}</select></div>
+    <div class="field"><label for="swTo">S kým (jen kdo má ten den volno)</label><select id="swTo"></select></div>
+    <div class="field"><label for="swBack">Za jeho směnu</label><select id="swBack"></select></div>
+    <div class="field"><label for="swNote">Popis výměny</label><textarea id="swNote" rows="3" placeholder="Např. potřebuju volno kvůli lékaři, vezmu za tebe sobotu…"></textarea></div>
+    <div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn primary" data-act="saveSwap">Odeslat žádost</button></div>`,
+  sh => {
+    const fill = () => {
+      const k = sh.querySelector('#swFrom').value;
+      const cand = S.staff.filter(p => p.id !== me.id && isFree(p.id, k));
+      const toSel = sh.querySelector('#swTo'), prev = toSel.value;
+      toSel.innerHTML = cand.map(p => `<option value="${p.id}">${esc(p.name)}${p.byt ? ' · Byt ' + p.byt : ' · střídá'}</option>`).join('') || '<option value="">Nikdo nemá volno</option>';
+      if (cand.some(p => p.id === prev)) toSel.value = prev;
+      fillBack();
+    };
+    const fillBack = () => {
+      const who = sh.querySelector('#swTo').value;
+      const back = who ? upcomingShifts(who).filter(k => isFree(me.id, k)) : [];
+      sh.querySelector('#swBack').innerHTML = `<option value="">Nic – kolega směnu jen převezme</option>` + back.map(k => `<option value="${k}">${fmtDk(k)} · ${esc(shiftLabel(entD(who, k)))}</option>`).join('');
+    };
+    sh.querySelector('#swFrom').onchange = fill; sh.querySelector('#swTo').onchange = fillBack; fill();
+  });
+}
+function saveSwap() {
+  const sh = $('#sheetRoot .sheet'), v = i => sh.querySelector('#' + i).value.trim();
+  const sw = { id: 'sw' + Date.now(), from: S.me, to: v('swTo'), fromDate: v('swFrom'), toDate: v('swBack'), note: v('swNote'), status: 'pending', created: Date.now() };
+  if (!sw.to) { toast('Vyber kolegu'); return; }
+  if (!sw.note) { toast('Napiš popis výměny'); return; }
+  sw.fromLabel = shiftLabel(entD(sw.from, sw.fromDate)); sw.toLabel = sw.toDate ? shiftLabel(entD(sw.to, sw.toDate)) : '';
+  (S.swaps ??= []).push(sw); save(); closeSheet(); render(); toast('Žádost odeslána');
+}
+function decideSwap(id, status) {
+  const sw = (S.swaps || []).find(x => x.id === id); if (!sw) return;
+  if (status === 'approved') { const err = applySwap(sw); if (err) { toast(err); return; } }
+  sw.status = status; sw.decided = Date.now(); save(); render();
+  toast(status === 'approved' ? 'Výměna schválena – rozpis upraven' : status === 'rejected' ? 'Výměna odmítnuta' : 'Žádost zrušena');
+}
+const swapBadge = () => (S.swaps || []).filter(s => s.status === 'pending' && s.to === S.me).length;
+
 /* ---------- stav ---------- */
 let S = load();
 function load() {
@@ -438,9 +575,14 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) return JSON.parse(raw);
   } catch (e) {}
-  return { staff: DEFAULT_STAFF, entries: { '2026-11': seedNovember() }, me: null, seeded: true };
+  return { staff: DEFAULT_STAFF, entries: { '2026-11': seedNovember(), '2026-12': seedDecember() }, fonds: { '2026-12': { ...FOND_DEC } }, me: null, seeded: true, seedDec: true };
 }
-function ensureEvents() { if (!S.events) { S.events = seedEvents(); save(); } }
+function ensureEvents() {
+  let ch = false;
+  if (!S.events) { S.events = seedEvents(); ch = true; }
+  if (!S.seedDec) { if (!hasData('2026-12')) S.entries['2026-12'] = seedDecember(); S.fonds ??= {}; S.fonds['2026-12'] ??= { ...FOND_DEC }; S.seedDec = true; ch = true; }
+  if (ch) save();
+}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Uložení selhalo – plné úložiště?'); } }
 
 // testovací „dnešek“ (RRRR-MM-DD); prázdné = skutečné datum. Výchozí 20. 11. 2026 kvůli testování.
@@ -459,6 +601,7 @@ const UI = { tab: 'home', y: now.getFullYear(), m: now.getMonth(), view: null, f
 })();
 function hasData(k) { const e = S.entries[k]; return !!e && Object.values(e).some(p => Object.keys(p).length); }
 const person = id => S.staff.find(p => p.id === id);
+const fondOf = (pid, y, m) => S.fonds?.[ymKey(y, m)]?.[pid] ?? person(pid)?.fond ?? 160;
 const getE = (pid, y, m, d) => S.entries[ymKey(y, m)]?.[pid]?.[d] || null;
 function setE(pid, y, m, d, e) {
   const k = ymKey(y, m);
@@ -473,9 +616,10 @@ const viewedId = () => UI.view || S.me || S.staff[0]?.id;
 /* ---------- vykreslení ---------- */
 function render() {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === UI.tab));
+  const nb = $('#swBadge'), cnt = S.me ? swapBadge() : 0; nb.textContent = cnt; nb.classList.toggle('hidden', !cnt);
   const app = $('#app');
   if (!S.me && UI.tab !== 'more') { app.innerHTML = renderWelcome(); return; }
-  app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, more: renderMore })[UI.tab]();
+  app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, swaps: renderSwaps, more: renderMore })[UI.tab]();
   if (UI.tab === 'flats') mountStrip(false);
   if (UI.tab === 'home') { const t = $('.srow.today') || $('.srow:not(.past)'); t && isCurMonth() && t.scrollIntoView({ block: 'center' }); }
 }
@@ -545,7 +689,7 @@ function renderHome() {
     if (isShift(e)) { cnt++; if (dowIdx(y, m, d) >= 5 || isHoliday(y, m, d)) we++; }
   }
   const stats = `<div class="stats">
-    <div class="stat"><div class="k">${today ? 'Zatím' : 'Celkem'}</div><div class="v">${fmtH(hrs)} <small>/ ${p.fond} h</small></div></div>
+    <div class="stat"><div class="k">${today ? 'Zatím' : 'Celkem'}</div><div class="v">${fmtH(hrs)} <small>/ ${fondOf(p.id, y, m)} h</small></div></div>
     <div class="stat"><div class="k">Směn</div><div class="v">${cnt}</div></div>
     <div class="stat"><div class="k">Víkendy a svátky</div><div class="v">${we}</div></div></div>`;
   // seznam
@@ -589,7 +733,7 @@ function renderMonth() {
     const cls = [isHoliday(y, m, d) ? 'hol' : dowIdx(y, m, d) >= 5 ? 'we' : '', isToday(y, m, d) ? 'today' : ''].join(' ');
     cells += `<button class="cell ${cls}" data-act="edit" data-id="${id}" data-d="${d}" aria-label="${d}. ${MONTHS_GEN[m]}"><span class="n">${d}</span><span class="tag" style="background:${k ? KIND[k].c : 'transparent'}">${k && k !== 'X' ? k : (e?.note === 'x' ? '×' : '')}</span><span class="evdots">${(b => b ? eventsOn(y, m, d, b).slice(0, 3).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}"></i>`).join('') : '')(bytOf(id, y, m, d))}</span></button>`;
   }
-  const total = pv + ps + na, fond = p.fond;
+  const total = pv + ps + na, fond = fondOf(id, y, m), fondMonth = S.fonds?.[ymKey(y, m)]?.[id] != null;
   const hol = [...Array(n)].filter((_, i) => isHoliday(y, m, i + 1) && dowIdx(y, m, i + 1) < 5).length;
   const over = total - fond;
   const pct = v => total ? (v / Math.max(total, fond) * 100).toFixed(1) : 0;
@@ -602,7 +746,7 @@ function renderMonth() {
     <div class="grid">${cells}</div>
     <div class="legend"><span><i style="background:var(--blue)"></i>O odpolední</span><span><i style="background:var(--amber)"></i>V celodenní</span><span><i style="background:var(--violet)"></i>S související</span><span><i style="background:var(--pink)"></i>N náhrada</span></div>
     <section class="card stack">
-      <div class="row" style="justify-content:space-between;align-items:baseline"><h2>Výkaz za měsíc</h2><span class="muted" style="font-size:13px">Fond ${fond}${hol ? ' + ' + hol * 8 : ''} h</span></div>
+      <div class="row" style="justify-content:space-between;align-items:baseline"><h2>Výkaz za měsíc</h2><span class="muted" style="font-size:13px">Fond ${fond}${hol && !fondMonth ? ' + ' + hol * 8 : ''} h</span></div>
       <div class="stackbar"><div style="width:${pct(pv)}%;background:var(--blue)"></div><div style="width:${pct(ps)}%;background:var(--violet)"></div><div style="width:${pct(na)}%;background:var(--pink)"></div></div>
       <div class="g3"><div><div class="k">Přímá (PVVČ)</div><div class="v">${fmtH(pv)} h</div></div><div><div class="k">Související</div><div class="v">${fmtH(ps)} h</div></div><div><div class="k">Náhrady</div><div class="v">${fmtH(na)} h</div></div></div>
       <div class="sumline"><span>Celkem <b>${fmtH(total)} / ${fond} h</b></span><span style="font-weight:700;color:${over > 0 ? 'var(--amber)' : over < 0 ? 'var(--pink)' : 'var(--green)'}">${over > 0 ? 'Přesčasy ' + fmtH(over) + ' h' : over < 0 ? 'Chybí ' + fmtH(-over) + ' h' : 'Přesčasy 0 h'}</span></div>
@@ -1007,6 +1151,11 @@ document.addEventListener('click', ev => {
     case 'openEvent': openEventForm(el.dataset.ev); break;
     case 'saveEvent': saveEvent(false); break;
     case 'delEvent': saveEvent(true); break;
+    case 'newSwap': openSwapForm(); break;
+    case 'saveSwap': saveSwap(); break;
+    case 'swapApprove': decideSwap(el.dataset.sw, 'approved'); break;
+    case 'swapReject': decideSwap(el.dataset.sw, 'rejected'); break;
+    case 'swapCancel': decideSwap(el.dataset.sw, 'cancelled'); break;
     case 'close': closeSheet(); break;
   }
 });
