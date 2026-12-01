@@ -117,6 +117,13 @@ h2{margin:0;font-size:16px;font-weight:700}
 .track .fill{position:absolute;top:0;bottom:0;border-radius:9px;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:12px;font-weight:800;color:#1C1B20;white-space:nowrap;overflow:hidden}
 .track .fill span{font-weight:500}
 .track .blabel{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:15px;font-weight:800;color:var(--text);pointer-events:none}
+.track .fill b{position:relative;z-index:1;font-weight:800}
+.flats .track .fill{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px}
+.track .fill .l1{display:flex;gap:6px;font-weight:500}
+.track .fill .l2{font-size:11px;font-weight:700;opacity:.85}
+.track .fill span{position:relative;z-index:1}
+.track .fill .done{position:absolute;left:0;top:0;bottom:0;background:rgba(20,19,23,.32);pointer-events:none}
+.flats .track.odd{background:#34333B}
 .track.empty{border:1px solid #6A3035;background:#2C2124}
 .flats .track{height:52px;border-radius:14px;background:var(--card)}
 .flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
@@ -178,8 +185,13 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.03';
+const VERSION = '1.04';
 const CHANGELOG = [
+  { v: '1.04', date: '1. 12. 2026', items: [
+    'Byty: místo čáry aktuálního času se v pruhu ztmavuje uběhlá část služby',
+    'Byty: liché byty (1, 3, 5) mají světlejší podbarvení řádku',
+    'Byty: u dnešních služeb ukazuje, kolik zbývá do konce (nebo za jak dlouho začne)'
+  ]},
   { v: '1.03', date: '1. 12. 2026', items: [
     'Byty: každý byt jeden řádek – označení bytu a kdo slouží, osa od 6:00',
     'Byty: swipe doleva/doprava i v prostoru bytů přepíná den',
@@ -511,21 +523,22 @@ function flatBody(y, m, d) {
   const F = flatsFor(y, m, d);
   const has = hasData(ymKey(y, m));
   const pos = h => ((Math.max(AX0, Math.min(AX1, h)) - AX0) / (AX1 - AX0) * 100);
-  const row = (it, label) => {
+  const isT = isToday(y, m, d), h = now.getHours() + now.getMinutes() / 60;
+  const row = (it, label, b) => {
     const t = parseTime(it.e.time) || [9, 9 + (num(it.e.pvvc) || 8)];
     const col = it.p.byt ? 'var(--blue)' : 'var(--teal)';
-    return `<button class="track" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(label)} – ${esc(it.p.name)}"><span class="blabel">${esc(label)}</span><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${esc(it.p.name)}<span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span></button>`;
+    const done = isT ? Math.max(0, Math.min(100, (h - t[0]) / (t[1] - t[0]) * 100)) : 0;
+    const rest = !isT || !parseTime(it.e.time) ? '' : h < t[0] ? `začíná za ${dur(t[0] - h)}` : h < t[1] ? `zbývá ${dur(t[1] - h)}` : 'skončila';
+    return `<button class="track ${b % 2 ? 'odd' : ''}" data-act="edit" data-id="${it.p.id}" data-d="${d}" aria-label="${esc(label)} – ${esc(it.p.name)}"><span class="blabel">${esc(label)}</span><span class="fill" style="left:${pos(t[0]).toFixed(1)}%;width:${(pos(t[1]) - pos(t[0])).toFixed(1)}%;background:${col}">${done ? `<i class="done" style="width:${done.toFixed(1)}%"></i>` : ''}<span class="l1"><b>${esc(it.p.name)}</b><span>${esc(fmtTime(it.e.time).replace(/ /g, '') || it.e.note || '')}</span></span>${rest ? `<span class="l2">${rest}</span>` : ''}</span></button>`;
   };
   const rows = [1, 2, 3, 4, 5].map(b => F.byFlat[b].length
-      ? F.byFlat[b].map((it, i) => row(it, i ? '' : `Byt ${b}`)).join('')
+      ? F.byFlat[b].map((it, i) => row(it, i ? '' : `Byt ${b}`, b)).join('')
       : `<div class="track empty"><span class="blabel">Byt ${b}</span><span class="small" style="position:absolute;left:30%;top:50%;transform:translateY(-50%);color:#FF9A9A">nikdo ve službě</span></div>`).join('')
-    + F.unassigned.map(it => row(it, 'Bez bytu')).join('');
-  const isT = isToday(y, m, d), h = now.getHours() + now.getMinutes() / 60;
-  const nowLine = isT && h >= AX0 && h <= AX1 ? `<div class="nowline" style="left:${pos(h).toFixed(2)}%"></div>` : '';
+    + F.unassigned.map(it => row(it, 'Bez bytu', 0)).join('');
   const ticks = [6, 9, 12, 15, 18, 21].map(t => `<span style="left:${pos(t)}%">${t}</span>`).join('');
   const dl = DOW_LONG[dowIdx(y, m, d)];
   return `<h2 style="margin:12px 2px 10px">${dl[0].toUpperCase() + dl.slice(1)} ${d}. ${MONTHS_GEN[m]} ${y !== now.getFullYear() ? y : ''}${isHoliday(y, m, d) ? ' · svátek' : ''}</h2>
-    ${has ? `<div class="axis">${ticks}</div><div class="flats">${rows}${nowLine}</div>` : emptyMonth()}`;
+    ${has ? `<div class="axis">${ticks}</div><div class="flats">${rows}</div>` : emptyMonth()}`;
 }
 // napojení pásu: vycentrování vybraného dne a výběr podle středu při swipu
 function mountStrip(smooth) {
@@ -877,6 +890,10 @@ $('#fileXlsx').addEventListener('change', e => { const f = e.target.files[0]; e.
 $('#fileJson').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; f && importJson(f); });
 
 render();
+setInterval(() => {
+  const t = new Date(); now.setHours(t.getHours(), t.getMinutes(), t.getSeconds());
+  if (UI.tab === 'flats' && $('#flatBody') && isToday(UI.y, UI.m, UI.flatDay)) $('#flatBody').innerHTML = flatBody(UI.y, UI.m, UI.flatDay);
+}, 30000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
