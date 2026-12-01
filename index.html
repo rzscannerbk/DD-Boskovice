@@ -152,6 +152,8 @@ h2{margin:0;font-size:16px;font-weight:700}
 .swline{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}
 .swnote{background:var(--card2);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--soft);white-space:pre-line}
 .field textarea{resize:vertical}
+.daycard .big2{font-size:26px;font-weight:800;letter-spacing:-.01em}
+.v2{font-size:17px;font-weight:800}
 .track.empty{border:1px solid #6A3035;background:#2C2124}
 .flats .track{height:52px;border-radius:14px;background:var(--card)}
 .flats .track .fill{border-radius:12px;top:5px;bottom:5px;font-size:13px}
@@ -214,8 +216,12 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '1.07';
+const VERSION = '1.08';
 const CHANGELOG = [
+  { v: '1.08', date: '1. 12. 2026', items: [
+    'Klepnutí na den otevře jen náhled: směna, akce, přidání akce, návrh výměny',
+    'Úpravy rozpisu, import Excelu a lidé jen v režimu správce (PIN ve Více)'
+  ]},
   { v: '1.07', date: '1. 12. 2026', items: [
     'Rozpis na prosinec 2026 (přepsaný z Excelu, součty sedí)',
     'Fond pracovní doby zvlášť pro každý měsíc',
@@ -526,11 +532,11 @@ function renderSwaps() {
     ${L.length ? '' : `<div class="card empty"><b>Zatím žádné výměny</b>Vyber svoji směnu, kolegu a napiš popis výměny. Po jeho souhlasu se směny v rozpisu prohodí samy.</div>`}
     ${sec('Čeká na tvůj souhlas', forMe)}${sec('Moje žádosti', mine)}${sec('Ostatní čekající', other)}${sec('Vyřízené', done)}`;
 }
-function openSwapForm() {
+function openSwapForm(pre) {
   const me = person(S.me); const mineK = upcomingShifts(me.id);
   if (!mineK.length) { toast('Nemáš žádné nadcházející směny'); return; }
   openSheet(`<h3>Nová výměna</h3><p class="muted small" style="margin:4px 0 12px">Kolega dostane žádost a po jeho souhlasu se směny v rozpisu prohodí.</p>
-    <div class="field"><label for="swFrom">Moje směna, kterou dávám</label><select id="swFrom">${mineK.map(k => `<option value="${k}">${fmtDk(k)} · ${esc(shiftLabel(entD(me.id, k)))}</option>`).join('')}</select></div>
+    <div class="field"><label for="swFrom">Moje směna, kterou dávám</label><select id="swFrom">${mineK.map(k => `<option value="${k}" ${k === pre ? 'selected' : ''}>${fmtDk(k)} · ${esc(shiftLabel(entD(me.id, k)))}</option>`).join('')}</select></div>
     <div class="field"><label for="swTo">S kým (jen kdo má ten den volno)</label><select id="swTo"></select></div>
     <div class="field"><label for="swBack">Za jeho směnu</label><select id="swBack"></select></div>
     <div class="field"><label for="swNote">Popis výměny</label><textarea id="swNote" rows="3" placeholder="Např. potřebuju volno kvůli lékaři, vezmu za tebe sobotu…"></textarea></div>
@@ -601,6 +607,7 @@ const UI = { tab: 'home', y: now.getFullYear(), m: now.getMonth(), view: null, f
 })();
 function hasData(k) { const e = S.entries[k]; return !!e && Object.values(e).some(p => Object.keys(p).length); }
 const person = id => S.staff.find(p => p.id === id);
+const isAdmin = () => !!S.admin;
 const fondOf = (pid, y, m) => S.fonds?.[ymKey(y, m)]?.[pid] ?? person(pid)?.fond ?? 160;
 const getE = (pid, y, m, d) => S.entries[ymKey(y, m)]?.[pid]?.[d] || null;
 function setE(pid, y, m, d, e) {
@@ -717,8 +724,8 @@ function dur(h) { const mm = Math.round(h * 60); const hh = Math.floor(mm / 60),
 function emptyMonth() {
   const keys = Object.keys(S.entries).filter(hasData).sort();
   const last = keys[keys.length - 1];
-  return `<div class="card empty"><b>Na ${MONTHS[UI.m]} ${UI.y} zatím není rozpis</b>Nahraj ho z Excelu, nebo ho vyplň ručně v kalendáři.
-    <div class="actions" style="margin-top:14px"><button class="btn primary" data-act="import">Importovat Excel</button>${last ? `<button class="btn" data-act="gotoYm" data-ym="${last}">Zobrazit ${MONTHS[+last.split('-')[1] - 1]}</button>` : ''}</div></div>`;
+  return `<div class="card empty"><b>Na ${MONTHS[UI.m]} ${UI.y} zatím není rozpis</b>${isAdmin() ? 'Nahraj ho z Excelu, nebo ho vyplň ručně v kalendáři.' : 'Správce ho zatím nenahrál.'}
+    <div class="actions" style="margin-top:14px">${isAdmin() ? '<button class="btn primary" data-act="import">Importovat Excel</button>' : ''}${last ? `<button class="btn" data-act="gotoYm" data-ym="${last}">Zobrazit ${MONTHS[+last.split('-')[1] - 1]}</button>` : ''}</div></div>`;
 }
 
 function renderMonth() {
@@ -852,7 +859,7 @@ function renderMore() {
     <div class="list">
       <button class="li" data-act="pickme_open"><span class="avatar" style="width:40px;height:40px">${esc(initials(me?.name))}</span><span class="grow">${me ? esc(me.name) : 'Nevybráno'}<div class="sub">Kdo jsem · ${me ? (me.byt ? 'Byt ' + me.byt : 'střídá') : 'vyber se'}</div></span><span class="muted">›</span></button>
     </div>
-    <div class="label">Data</div>
+    ${isAdmin() ? `<div class="label">Správa</div>
     <div class="list">
       <button class="li" data-act="import"><span class="grow">Importovat rozpis z Excelu<div class="sub">Soubor .xlsx z kanceláře, list po listu</div></span><span class="muted">›</span></button>
       <button class="li" data-act="people"><span class="grow">Lidé a byty<div class="sub">${S.staff.length} vychovatelů · přiřazení k bytům, fond</div></span><span class="muted">›</span></button>
@@ -860,7 +867,8 @@ function renderMore() {
       <button class="li" data-act="importJson"><span class="grow">Obnovit ze zálohy</span><span class="muted">›</span></button>
       <button class="li" data-act="testDate"><span class="grow">Testovací dnešek<div class="sub">${TEST_DATE ? 'Zapnuto: ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : 'Vypnuto – skutečné datum'}</div></span><span class="muted">›</span></button>
       <button class="li" data-act="reset"><span class="grow" style="color:#FF9A9A">Smazat vše a začít znovu</span></button>
-    </div>
+      <button class="li" data-act="adminOff"><span class="grow">Vypnout režim správce</span></button>
+    </div>` : `<div class="label">Správa</div><div class="list"><button class="li" data-act="adminOn"><span class="grow">Režim správce<div class="sub">Nahrávání a úpravy rozpisu – chráněno PINem</div></span><span class="muted">›</span></button></div>`}
     <div class="label">Novinky</div>
     <div class="card cl">${CHANGELOG.map(c => `<h4>Verze ${c.v} · ${c.date}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</div>
     <div class="ver">Směny DD · verze ${VERSION} · data jen v tomto zařízení${TEST_DATE ? ' · TEST dnešek ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : ''}</div>`;
@@ -873,12 +881,29 @@ function openSheet(html, onMount) {
 }
 const closeSheet = () => { $('#sheetRoot').innerHTML = ''; };
 
+function openDay(pid, d) {
+  const p = person(pid), y = UI.y, m = UI.m, e = getE(pid, y, m, d), k = kindOf(e);
+  const bb = bytOf(pid, y, m, d) || (!e && p.byt) || 0, evs = bb ? eventsOn(y, m, d, bb) : [];
+  const dk = dKey(y, m, d), future = dk >= todayKey();
+  const shift = e && k ? `<div class="card daycard" style="border-left:4px solid ${KIND[k].c}">
+      <div class="big2">${esc(shiftTitle(e)) || '—'}</div><div class="muted small">${esc(shiftSub(e, p))}</div>
+      ${hoursOf(e) ? `<div class="g3" style="margin-top:10px"><div><div class="k">PVVČ</div><div class="v2">${fmtH(num(e.pvvc))} h</div></div><div><div class="k">PS</div><div class="v2">${fmtH(num(e.ps))} h</div></div><div><div class="k">Náhrada</div><div class="v2">${fmtH(num(e.nahr))} h</div></div></div>` : ''}</div>`
+    : `<div class="card daycard"><div class="big2">Volno</div></div>`;
+  const canSwap = pid === S.me && isShift(e) && future;
+  openSheet(`<div class="eyebrow">${esc(p.name)} · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div>
+    <h3>${DOW_LONG[dowIdx(y, m, d)]} ${d}. ${MONTHS_GEN[m]} ${y}${isHoliday(y, m, d) ? ' · svátek' : ''}</h3>
+    <div style="margin-top:12px">${shift}</div>
+    ${canSwap ? `<button class="btn" style="width:100%;margin-top:8px" data-act="newSwap" data-date="${dk}">⇄ Navrhnout výměnu této směny</button>` : ''}
+    <div class="row" style="justify-content:space-between;margin:16px 2px 8px"><h2>Akce${bb ? ' · Byt ' + bb : ''}</h2></div>
+    <div class="stack" style="gap:8px">${evs.map(ev => evCard(ev)).join('') || `<div class="card small muted">${bb ? 'Na tento den nejsou žádné akce.' : 'Tento den nejsi ve službě na žádném bytě.'}</div>`}</div>
+    <button class="btn primary" style="width:100%;margin-top:10px" data-act="newEvent" data-date="${dk}" data-byt="${bb || 1}">+ Přidat akci</button>
+    ${isAdmin() ? `<button class="btn" style="width:100%;margin-top:8px" data-act="editShift" data-id="${pid}" data-d="${d}">Upravit směnu (správce)</button>` : ''}`);
+}
 function openEdit(pid, d) {
   const p = person(pid), y = UI.y, m = UI.m, e = getE(pid, y, m, d) || {};
   const bb = bytOf(pid, y, m, d), evs = bb ? eventsOn(y, m, d, bb) : [];
   openSheet(`<div class="eyebrow">${esc(p.name)} · ${p.byt ? 'Byt ' + p.byt : 'střídá'}</div>
     <h3>${DOW_LONG[dowIdx(y, m, d)]} ${d}. ${MONTHS_GEN[m]} ${y}${isHoliday(y, m, d) ? ' · svátek' : ''}</h3>
-    <div class="seg"><button class="on" data-seg="smena">Směna</button><button data-seg="akce">Akce${evs.length ? ` (${evs.length})` : ''}</button></div>
     <div data-pane="akce" class="hidden"><div class="stack" style="gap:8px;margin:12px 0">${evs.map(ev => evCard(ev)).join('') || `<div class="card small muted">${bb ? 'Na Bytě ' + bb + ' tento den nejsou akce.' : 'Tento den nejsi ve službě na žádném bytě.'}</div>`}</div>
       <button class="btn primary" style="width:100%" data-act="newEvent" data-date="${dKey(y, m, d)}" data-byt="${bb || p.byt || 1}">+ Přidat akci</button></div>
     <div data-pane="smena">
@@ -1125,7 +1150,8 @@ document.addEventListener('click', ev => {
     case 'pickme_open': openPicker('pickme', 'Kdo jsem'); break;
     case 'pickview': openPicker('setview', 'Zobrazit rozpis'); break;
     case 'setview': UI.view = el.dataset.id; closeSheet(); render(); break;
-    case 'edit': openEdit(el.dataset.id, +el.dataset.d); break;
+    case 'edit': openDay(el.dataset.id, +el.dataset.d); break;
+    case 'editShift': if (isAdmin()) openEdit(el.dataset.id, +el.dataset.d); break;
     case 'saveDay': saveDay(false); break;
     case 'delDay': saveDay(true); break;
     case 'mprev': if (--UI.m < 0) { UI.m = 11; UI.y--; } UI.flatDay = 1; render(); break;
@@ -1151,11 +1177,17 @@ document.addEventListener('click', ev => {
     case 'openEvent': openEventForm(el.dataset.ev); break;
     case 'saveEvent': saveEvent(false); break;
     case 'delEvent': saveEvent(true); break;
-    case 'newSwap': openSwapForm(); break;
+    case 'newSwap': openSwapForm(el.dataset.date); break;
     case 'saveSwap': saveSwap(); break;
     case 'swapApprove': decideSwap(el.dataset.sw, 'approved'); break;
     case 'swapReject': decideSwap(el.dataset.sw, 'rejected'); break;
     case 'swapCancel': decideSwap(el.dataset.sw, 'cancelled'); break;
+    case 'adminOn': {
+      if (!S.adminPin) { const a = prompt('Nastav PIN správce (alespoň 4 číslice):'); if (!a || !/^\d{4,}$/.test(a)) { a !== null && toast('PIN musí mít aspoň 4 číslice'); break; } S.adminPin = a; }
+      else { const a = prompt('PIN správce:'); if (a === null) break; if (a !== S.adminPin) { toast('Špatný PIN'); break; } }
+      S.admin = true; save(); render(); toast('Režim správce zapnut'); break;
+    }
+    case 'adminOff': S.admin = false; save(); render(); toast('Režim správce vypnut'); break;
     case 'close': closeSheet(); break;
   }
 });
