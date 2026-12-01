@@ -1,0 +1,26 @@
+name: Ověřit e-mail vychovatele
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: 'E-mail vychovatele (musí být vyplněný v Lidé a byty)'
+        required: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Ověřit
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          EMAIL: ${{ inputs.email }}
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          cd .github/scripts && npm init -y >/dev/null && npm i firebase-admin@12 --silent >/dev/null 2>&1
+          node verify-email.mjs; status=$?
+          rm -f "$RUNNER_TEMP/sa.json"
+          exit $status
