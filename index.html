@@ -253,6 +253,8 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
 .ver{font-size:12px;color:var(--muted);text-align:center;margin:18px 0 4px}
 .cl h4{margin:10px 0 4px;font-size:14px}
 .cl ul{margin:0;padding-left:18px;color:var(--soft);font-size:13px;line-height:1.5}
+#updBar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);z-index:200;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 14px;border:0;border-radius:16px;background:var(--amber);color:#1C1B20;font:inherit;box-shadow:0 8px 28px rgba(0,0,0,.45);animation:sheetIn .25s ease}
+#updBar b{font-size:15px}#updBar span{font-size:12px;font-weight:600;opacity:.8}
 </style>
 </head>
 <body>
@@ -276,8 +278,11 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.06';
+const VERSION = '2.07';
 const CHANGELOG = [
+  { v: '2.07', date: '1. 12. 2026', items: [
+    'Aplikace sama hlídá novou verzi a nabídne aktualizaci jedním klepnutím'
+  ]},
   { v: '2.06', date: '1. 12. 2026', items: [
     'V měsíčním kalendáři jde mezi měsíci listovat swipem doleva a doprava'
   ]},
@@ -1752,6 +1757,35 @@ setInterval(() => {
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+// kontrola nové verze: při spuštění, při návratu do aplikace a každých 30 minut
+const verNum = v => v.split('.').map(Number).reduce((a, x) => a * 1000 + x, 0);
+let UPD_LAST = 0;
+async function checkUpdate(force) {
+  if (location.protocol !== 'https:' || (!force && Date.now() - UPD_LAST < 60000)) return;
+  UPD_LAST = Date.now();
+  try {
+    const t = await (await fetch('index.html?u=' + Date.now(), { cache: 'no-store' })).text();
+    const v = (t.match(/const VERSION = '([0-9.]+)'/) || [])[1];
+    if (v && verNum(v) > verNum(VERSION)) showUpdate(v);
+  } catch (e) { }
+}
+function showUpdate(v) {
+  let b = document.getElementById('updBar');
+  if (!b) { b = document.createElement('button'); b.id = 'updBar'; document.body.appendChild(b); b.onclick = doUpdate; }
+  b.innerHTML = `<b>Nová verze ${v}</b><span>Klepni pro aktualizaci</span>`;
+}
+async function doUpdate() {
+  const b = document.getElementById('updBar'); if (b) b.innerHTML = '<b>Aktualizuji…</b>';
+  try {
+    const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.update();
+    const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k)));
+  } catch (e) { }
+  location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+window.addEventListener('pageshow', () => checkUpdate());
+setTimeout(() => checkUpdate(true), 3000);
+setInterval(() => checkUpdate(true), 30 * 60000);
 </script>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
