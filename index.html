@@ -354,8 +354,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.10';
+const VERSION = '2.11';
 const CHANGELOG = [
+  { v: '2.11', date: '2. 12. 2026', items: [
+    'Oprava: správce v náhledu „Zobrazit jako“ už neoznačuje cizí oznámení (opakovaná hláška o oprávnění)'
+  ]},
   { v: '2.10', date: '2. 12. 2026', items: [
     'Správce: „Zobrazit jako“ platí i pro chat – náhled vláken vychovatele jen ke čtení, přepínač zpět na pohled správce'
   ]},
@@ -722,8 +725,11 @@ function notifItem(n) {
 }
 // po otevření Výměn se oznámení za chvíli označí jako přečtená (zvýraznění zůstane do dalšího překreslení)
 let notifT = 0;
+// správce v náhledu „Zobrazit jako“ cizí oznámení neoznačuje (pravidla to nedovolí a vznikla by smyčka)
+const ownNotifs = () => !CLOUD.admin || S.me === CLOUD.myStaff;
 function markNotifsSoon() {
   clearTimeout(notifT);
+  if (!ownNotifs()) return;
   if (!myNotifs().some(n => !n.read)) return;
   notifT = setTimeout(() => { if (UI.tab !== 'swaps') return; myNotifs().forEach(n => { n.read = true; }); save(); navBadges(); }, 2500);
 }
@@ -740,7 +746,8 @@ function openInbox() {
 }
 function openNotif(id) {
   const n = (S.notifs || []).find(x => x.id === id); if (!n) return;
-  n.read = true; save(); navBadges(); closeSheet();
+  if (ownNotifs()) { n.read = true; save(); navBadges(); }
+  closeSheet();
   if (n.type === 'event') { if ((S.events || []).some(x => x.id === n.ref)) openEventForm(n.ref); else toast('Akce už neexistuje'); }
   else if (UI.tab !== 'swaps') { UI.tab = 'swaps'; render(); }
 }
@@ -2209,7 +2216,7 @@ document.addEventListener('click', ev => {
     case 'takeEvent': takeEvent(); break;
     case 'inbox': openInbox(); break;
     case 'openNotif': openNotif(el.dataset.n); break;
-    case 'readAll': myNotifs().forEach(n => n.read = true); save(); closeSheet(); render(); break;
+    case 'readAll': if (ownNotifs()) { myNotifs().forEach(n => n.read = true); save(); } closeSheet(); render(); break;
     case 'enableNotif': enableNotifications(); break;
     case 'authGoogle': case 'authLogin': case 'authRegister': case 'authReset': case 'authResend': case 'authCheck': case 'authOut': authAction(a); break;
     case 'exportLegacy': exportLegacy(); break;
