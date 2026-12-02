@@ -16,6 +16,28 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // rytmus bytů (kdo má dlouhý týden) – čte každý, mění správce
+    match /meta/plan {
+      allow read: if isUser();
+      allow write: if isAdmin();
+    }
+
+    // požadavky na volno volno/{RRRR-MM}_{id} – každý jen svoje a jen do 15. předchozího měsíce; vidí je autor a správce
+    function volnoDeadline(ym) {
+      let y = int(ym.split('-')[0]);
+      let m = int(ym.split('-')[1]);
+      return m == 1 ? timestamp.date(y - 1, 12, 16) : timestamp.date(y, m - 1, 16);
+    }
+    match /volno/{vid} {
+      allow read: if isAdmin() || (isUser() && resource.data.staff == myStaff());
+      allow create, update: if isAdmin() || (isUser()
+        && request.resource.data.staff == myStaff()
+        && request.resource.data.ym is string && request.resource.data.ym.matches('[0-9]{4}-[0-9]{2}')
+        && vid == request.resource.data.ym + '_' + myStaff()
+        && request.time < volnoDeadline(request.resource.data.ym));
+      allow delete: if isAdmin();
+    }
+
     // rozpis po měsících – mění správce; vychovatel jen při schválení výměny, která mu patří
     match /roster/{ym} {
       allow read: if isUser();
