@@ -374,8 +374,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.18';
+const VERSION = '2.19';
 const CHANGELOG = [
+  { v: '2.19', date: '2. 12. 2026', items: [
+    'Rozpracované formuláře (akce, výměna, úprava směny) se už nezavřou stažením dolů ani klepnutím vedle – jen čárkou nahoře, swipem od okraje nebo Zrušit'
+  ]},
   { v: '2.18', date: '2. 12. 2026', items: [
     'Oznámení ke smazaným akcím se už nezobrazují'
   ]},
@@ -742,6 +745,7 @@ function openEventForm(id, pre = {}) {
     <div class="field"><label for="evNote">Poznámka</label><input id="evNote" value="${esc(ev.note)}" placeholder="Vzít kartičku pojišťovny…" autocomplete="off" ${dis}></div>
     ${actions}`,
   sh => {
+    sh.dataset.form = '1';
     sh.dataset.ev = ev.id; sh.dataset.type = ev.type; sh.dataset.byt = ev.byt;
     if (!canEdit) return;
     sh.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { sh.querySelectorAll('[data-type]').forEach(x => x.classList.remove('on')); b.classList.add('on'); sh.dataset.type = b.dataset.type; });
@@ -981,6 +985,7 @@ function openSwapForm(pre) {
     <div class="field"><label for="swNote">Popis výměny</label><textarea id="swNote" rows="3" placeholder="Např. potřebuju volno kvůli lékaři, vezmu za tebe sobotu…"></textarea></div>
     <div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn primary" data-act="saveSwap">Odeslat žádost</button></div>`,
   sh => {
+    sh.dataset.form = '1';
     const fill = () => {
       const k = sh.querySelector('#swFrom').value;
       const cand = S.staff.filter(p => p.id !== me.id && isFree(p.id, k));
@@ -1696,7 +1701,7 @@ function openSheet(html, onMount) {
     dx = e.touches[0].clientX - sx; dy = e.touches[0].clientY - sy;
     if (!mode) {
       if (edge && dx * edge > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) mode = 'x'; // jen swipe od okraje směrem dovnitř
-      else if (dy > 10 && sh.scrollTop <= 0 && Math.abs(dy) > Math.abs(dx)) mode = 'y';
+      else if (dy > 10 && sh.scrollTop <= 0 && Math.abs(dy) > Math.abs(dx) && !sh.dataset.form) mode = 'y';
       else if (Math.abs(dy) > 10) mode = 'none';
     }
     if (mode === 'x') { e.preventDefault(); sh.style.transform = `translateX(${dx}px)`; sh.style.opacity = 1 - Math.min(.6, Math.abs(dx) / 500); }
@@ -1769,6 +1774,7 @@ function openEdit(pid, d) {
     <div class="field"><label for="fNote">Poznámka (školení, Krej., ×…)</label><input id="fNote" value="${esc(e.note || '')}" autocomplete="off"></div>
     <div class="actions"><button class="btn danger" data-act="delDay">Smazat den</button><button class="btn primary" data-act="saveDay">Uložit</button></div></div>`,
     sh => {
+      sh.dataset.form = '1';
       sh.dataset.pid = pid; sh.dataset.d = d;
       sh.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => {
         sh.querySelectorAll('[data-seg]').forEach(x => x.classList.toggle('on', x === b));
@@ -2350,7 +2356,7 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
   if (a.startsWith('ch') && chAct(a, el)) return;
-  if (a === 'closeScrim') { if (ev.target === el) closeSheet(); return; }
+  if (a === 'closeScrim') { if (ev.target === el && !$('#sheetRoot .sheet')?.dataset.form) closeSheet(); return; }
   switch (a) {
     case 'tab': UI.tab = el.dataset.tab; render(); window.scrollTo(0, 0); break;
     case 'pickme': if (isAdmin()) { CH.asOff = false; S.me = el.dataset.id; try { localStorage.setItem(VIEW_KEY, S.me); } catch (e) {} listenNotifs(); pushRegister(true); } closeSheet(); render(); break;
