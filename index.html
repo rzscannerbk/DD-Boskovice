@@ -374,8 +374,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.16';
+const VERSION = '2.17';
 const CHANGELOG = [
+  { v: '2.17', date: '2. 12. 2026', items: [
+    'Oprava: správci v náhledu „Zobrazit jako“ už mizí odznaky přečtených oznámení (přečtení se ukládá jen v jeho telefonu)'
+  ]},
   { v: '2.16', date: '2. 12. 2026', items: [
     'Moje směny: vzaté doprovody jsou vidět i ve dny bez služby (fialový řádek „Doprovod“), ve dny služby jako fialový štítek',
     'Klepnutí na akci otevře přehled (lístek se stavem doprovodu) – úpravy a smazání přes tlačítka',
@@ -707,7 +710,7 @@ function openEventCard(ev) {
 function skipEvent() {
   const id = $('#sheetRoot .sheet')?.dataset.ev; if (!id) return;
   const h = hiddenEv(); if (!h.includes(id)) h.push(id); try { localStorage.setItem(HID_KEY, JSON.stringify(h)); } catch (e) {}
-  if (ownNotifs()) { let ch = false; myNotifs().forEach(n => { if (n.ref === id && !n.read) { n.read = true; ch = true; } }); if (ch) save(); }
+  if (ownNotifs()) { let ch = false; myNotifs().forEach(n => { if (n.ref === id && !n.read) { n.read = true; ch = true; } }); if (ch) save(); } else admMark(myNotifs().filter(n => n.ref === id).map(n => n.id));
   closeSheet(); render(); toast('Skryto – doprovod můžou vzít ostatní');
 }
 function openEventForm(id, pre = {}) {
@@ -775,7 +778,12 @@ function takeEvent() {
 function notify(to, type, ref, text) { (S.notifs ??= []).push({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6), to, type, ref, text, created: Date.now(), read: false }); }
 function clearNotifs(ref) { /* žádosti o doprovod se skryjí samy, když akce už není otevřená */ }
 const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me && !(n.type === 'event' && n.text.startsWith('Hledá se') && ((S.events || []).find(e => e.id === n.ref)?.status !== 'open' || hiddenEv().includes(n.ref)))).sort((a, b) => b.created - a.created);
-const unreadCount = () => myNotifs().filter(n => !n.read).length;
+// správce v náhledu „Zobrazit jako“: přečtení se ukládá jen v jeho telefonu (do cizích oznámení zapisovat nesmí)
+const ADM_READ = 'ddAdminRead';
+const admRead = () => { try { return JSON.parse(localStorage.getItem(ADM_READ) || '[]'); } catch (e) { return []; } };
+function admMark(ids) { const r = admRead(); ids.forEach(id => { if (!r.includes(id)) r.push(id); }); try { localStorage.setItem(ADM_READ, JSON.stringify(r.slice(-500))); } catch (e) {} }
+const isRead = n => n.read || (CLOUD.admin && S.me !== CLOUD.myStaff && admRead().includes(n.id));
+const unreadCount = () => myNotifs().filter(n => !isRead(n)).length;
 function profBtn() {
   const p = S.me ? person(S.me) : null;
   return `<button class="iconbtn profbtn" data-act="tab" data-tab="more" aria-label="Můj profil">${p ? `<span class="chav" style="${avBg(p.id, bytCol(p.byt))}">${avInner(p.id, p.name)}</span>` : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/></svg>'}</button>`;
@@ -787,7 +795,7 @@ function bellBtn() {
 // odznak Výměny = nepřečtená oznámení + čekající žádosti o výměnu, na které ještě neupozorňuje nepřečtené oznámení
 function swTabBadge() {
   if (!S.me) return 0;
-  const un = myNotifs().filter(n => !n.read);
+  const un = myNotifs().filter(n => !isRead(n));
   return un.length + (S.swaps || []).filter(s => s.status === 'pending' && s.to === S.me && !un.some(n => n.ref === s.id)).length;
 }
 function navBadges() {
@@ -802,7 +810,7 @@ function updateAppBadge() {
 function notifItem(n) {
   const ev = n.type === 'event' ? (S.events || []).find(x => x.id === n.ref) : null;
   const T = ev ? (EVT[ev.type] || EVT.jine) : null;
-  return `<button class="notif ${n.read ? '' : 'unread'}" data-act="openNotif" data-n="${n.id}">
+  return `<button class="notif ${isRead(n) ? '' : 'unread'}" data-act="openNotif" data-n="${n.id}">
     <span class="evic" style="background:${T ? T.c : 'var(--teal)'}">${T ? evIcon(ev.type) : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>'}</span>
     <span class="grow"><span>${esc(n.text)}</span><span class="sub">${new Date(n.created).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></span>${n.read ? '' : '<i class="udot"></i>'}</button>`;
 }
@@ -812,8 +820,8 @@ let notifT = 0;
 const ownNotifs = () => !CLOUD.admin || S.me === CLOUD.myStaff;
 function markNotifsSoon() {
   clearTimeout(notifT);
-  if (!ownNotifs()) return;
-  if (!myNotifs().some(n => !n.read)) return;
+  if (!ownNotifs()) { const L = myNotifs().filter(n => !isRead(n)); if (L.length) notifT = setTimeout(() => { if (UI.tab === 'swaps') { admMark(L.map(n => n.id)); navBadges(); } }, 2500); return; }
+  if (!myNotifs().some(n => !isRead(n))) return;
   notifT = setTimeout(() => { if (UI.tab !== 'swaps') return; myNotifs().forEach(n => { n.read = true; }); save(); navBadges(); }, 2500);
 }
 function openInbox() {
@@ -822,14 +830,15 @@ function openInbox() {
     <div class="stack" style="gap:8px;margin-top:12px">${L.map(n => {
       const ev = n.type === 'event' ? (S.events || []).find(x => x.id === n.ref) : null;
       const T = ev ? (EVT[ev.type] || EVT.jine) : null;
-      return `<button class="notif ${n.read ? '' : 'unread'}" data-act="openNotif" data-n="${n.id}">
+      return `<button class="notif ${isRead(n) ? '' : 'unread'}" data-act="openNotif" data-n="${n.id}">
         <span class="evic" style="background:${T ? T.c : 'var(--teal)'}">${T ? evIcon(ev.type) : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>'}</span>
         <span class="grow"><span>${esc(n.text)}</span><span class="sub">${new Date(n.created).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></span>${n.read ? '' : '<i class="udot"></i>'}</button>`;
     }).join('') || '<div class="card small muted">Žádná oznámení.</div>'}</div>`);
 }
 function openNotif(id) {
   const n = (S.notifs || []).find(x => x.id === id); if (!n) return;
-  if (ownNotifs()) { n.read = true; save(); navBadges(); }
+  if (ownNotifs()) { n.read = true; save(); } else admMark([n.id]);
+  navBadges();
   closeSheet();
   if (n.type === 'event') { if ((S.events || []).some(x => x.id === n.ref)) openEventForm(n.ref); else toast('Akce už neexistuje'); }
   else if (UI.tab !== 'swaps') { UI.tab = 'swaps'; render(); }
@@ -2398,7 +2407,7 @@ document.addEventListener('click', ev => {
     case 'avDel': closeSheet(); avWrite(el.dataset.id, ''); break;
     case 'inbox': openInbox(); break;
     case 'openNotif': openNotif(el.dataset.n); break;
-    case 'readAll': if (ownNotifs()) { myNotifs().forEach(n => n.read = true); save(); } closeSheet(); render(); break;
+    case 'readAll': if (ownNotifs()) { myNotifs().forEach(n => n.read = true); save(); } else admMark(myNotifs().map(n => n.id)); closeSheet(); render(); break;
     case 'enableNotif': enableNotifications(); break;
     case 'authGoogle': case 'authLogin': case 'authRegister': case 'authReset': case 'authResend': case 'authCheck': case 'authOut': authAction(a); break;
     case 'exportLegacy': exportLegacy(); break;

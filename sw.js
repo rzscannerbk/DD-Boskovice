@@ -1,6 +1,6 @@
 // Služby DD Boskovice – service worker
 // vlastní soubory: nejdřív síť, při výpadku cache; knihovny Firebase: cache (mají verzi v adrese)
-const CACHE = 'smeny-dd-v2.16';
+const CACHE = 'smeny-dd-v2.17';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
