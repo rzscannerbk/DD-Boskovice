@@ -360,7 +360,7 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
   <button data-tab="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Směny</button>
   <button data-tab="flats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Byty</button>
   <button class="fab" data-act="fab" aria-label="Přidat"><span class="fabin"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
-  <button data-tab="swaps"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>Výměny<span class="nbadge hidden" id="swBadge"></span></button>
+  <button data-tab="swaps"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>Akce<span class="nbadge hidden" id="swBadge"></span></button>
   <button data-tab="chat"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Chat<span class="nbadge hidden" id="chBadge"></span></button>
 </nav>
 
@@ -374,8 +374,12 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.19';
+const VERSION = '2.20';
 const CHANGELOG = [
+  { v: '2.20', date: '2. 12. 2026', items: [
+    'Spodní záložka Výměny přejmenována na Akce',
+    'Výměny: nový blok „Moje akce“ – nadcházející akce, které jsem založil(a) nebo u nich mám doprovod, i se stavem doprovodu'
+  ]},
   { v: '2.19', date: '2. 12. 2026', items: [
     'Rozpracované formuláře (akce, výměna, úprava směny) se už nezavřou stažením dolů ani klepnutím vedle – jen čárkou nahoře, swipem od okraje nebo Zrušit'
   ]},
@@ -969,8 +973,11 @@ function renderSwaps() {
   const done = L.filter(s => s.status !== 'pending').slice(0, 20);
   const sec = (t, a) => a.length ? `<div class="label">${t}</div><div class="stack">${a.map(swapCard).join('')}</div>` : '';
   const N = myNotifs().slice(0, 30);
-  return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Výměny</h1></div>
+  // moje akce: založené mnou nebo s mým doprovodem, od dneška dál
+  const MA = (S.events || []).filter(ev => (ev.by === S.me || ev.with === S.me) && ev.date >= todayKey()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Akce a výměny</h1></div>
     ${profBtn()}</header>
+    ${MA.length ? `<div class="label">Moje akce</div><div class="stack" style="gap:8px">${MA.map(ev => evCard(ev, true)).join('')}</div>` : ''}
     ${N.length ? `<div class="label">Oznámení – výměny a akce</div><div class="stack" style="gap:8px">${N.map(notifItem).join('')}</div>` : ''}
     ${L.length ? '' : `<div class="card empty"><b>Zatím žádné výměny</b>Vyber svoji směnu, kolegu a napiš popis výměny. Po jeho souhlasu se směny v rozpisu prohodí samy.</div>`}
     ${sec('Čeká na tvůj souhlas', forMe)}${sec('Moje žádosti', mine)}${sec('Ostatní čekající', other)}${sec('Vyřízené', done)}`;
