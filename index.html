@@ -406,8 +406,11 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.27';
+const VERSION = '2.28';
 const CHANGELOG = [
+  { v: '2.28', date: '2. 12. 2026', items: [
+    'Návrh rozpisu jde stáhnout jako Excel ve stejné podobě jako dosavadní soubory (listy 4,5 a 1,2,3)'
+  ]},
   { v: '2.27', date: '2. 12. 2026', items: [
     'Volno na další měsíc: každý odklikne přání, nutné volno a dovolenou do 15. předchozího měsíce',
     'Návrh rozpisu pro správce: kostra krátký/dlouhý týden, díry kryjí střídači, fond se dorovná PS a náhradami',
@@ -1958,6 +1961,7 @@ function planBuild(y, m, A, fond, conflicts) {
     // PS dny rozprostřít po měsíci
     const need = Math.ceil(miss / fdDay(id)), step = need > 0 ? Math.max(1, cand.length / need) : 1;
     for (let i = 0; i < need && miss > 0; i++) { const d = cand[Math.min(cand.length - 1, Math.floor(i * step))]; if (d == null || X[d]) continue; const a = Math.min(fdDay(id), miss); X[d] = { time: '', pvvc: 0, ps: a, nahr: 0, byt: 0, note: '' }; miss -= a; }
+    for (const d of cand) { if (miss <= 0) break; if (X[d]) continue; const a = Math.min(fdDay(id), miss); X[d] = { time: '', pvvc: 0, ps: a, nahr: 0, byt: 0, note: '' }; miss -= a; }
     for (let d = n; d >= 1 && miss < 0; d--) if (X[d]?.time && X[d].ps > 0) { const a = Math.min(X[d].ps, -miss); X[d].ps -= a; miss += a; }
     hours[id] = Math.round((fond[id] - miss) * 10) / 10;
     if (Math.abs(miss) > 0.01) over.push({ id, diff: -miss });
@@ -2056,7 +2060,7 @@ function planHTML() {
   h += `<div class="card" style="padding:10px 6px"><div class="muted small" style="margin:0 6px 6px">Čárkovaně zaskakuje střídač, tečka = ručně změněno. Klepnutím na políčko vybereš jiného.</div>
     <table class="ptab"><thead><tr><th></th>${[1, 2, 3, 4, 5].map(b => `<th style="color:${BYTC[b]}">Byt ${b}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   h += `<div class="card"><b>Fond</b> <span class="muted small">(PS a náhrady dorovnány)</span>${people.map(p => { const df = R.hours[p.id] - R.fond[p.id]; return `<div class="vrow"><span>${esc(p.name)}</span><span style="color:${Math.abs(df) < .01 ? 'var(--green)' : 'var(--amber)'}">${fmtH(R.hours[p.id])} / ${fmtH(R.fond[p.id])} h${Math.abs(df) < .01 ? ' ✓' : ` (${df > 0 ? '+' : ''}${fmtH(df)})`}</span></div>`; }).join('')}</div>
-    <div class="actions" style="margin-bottom:24px"><button class="btn" data-act="planGen" data-reset="1">Přegenerovat</button><button class="btn primary" data-act="planPublish">${P.pub ? 'Opravdu přepsat?' : 'Zveřejnit'}</button></div>
+    <div class="actions" style="margin-bottom:24px"><button class="btn" data-act="planGen" data-reset="1">Přegenerovat</button><button class="btn" data-act="planXlsx">Excel</button><button class="btn primary" data-act="planPublish">${P.pub ? 'Opravdu přepsat?' : 'Zveřejnit'}</button></div>
     ${P.pub ? `<p class="muted small" style="text-align:center;margin:-16px 0 24px">Na ${MONTHS[m]} už rozpis existuje – druhým klepnutím ho nahradíš.</p>` : ''}`;
   return h;
 }
@@ -2096,6 +2100,127 @@ function planRemind() {
   const P = UI.plan; const miss = S.staff.filter(p => !volDoc(P.y, P.m, p.id));
   miss.forEach(p => notify(p.id, 'volno', ymKey(P.y, P.m), `Připomínka: zadej prosím volno na ${MONTHS[P.m]} ${P.y} – uzávěrka ${fmtDl(P.y, P.m)}.`));
   save(); toast(`Připomenuto ${miss.length} lidem`);
+}
+
+/* ---------- export rozpisu do Excelu podle šablony (stejný vzhled jako originál) ----------
+   sablona-rozpis.xlsx = prosincový soubor bez služeb; víkendy a svátky se přebarví podle nového měsíce */
+const XT = { file: 'sablona-rozpis.xlsx', y: 2026, m: 11 };
+async function unzipBytes(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let i = u8.length - 22; while (i >= 0 && dv.getUint32(i, true) !== 0x06054b50) i--;
+  const count = dv.getUint16(i + 10, true); let p = dv.getUint32(i + 16, true);
+  const td = new TextDecoder(), out = {};
+  for (let k = 0; k < count; k++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    const name = td.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + el + cl;
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    const data = u8.slice(start, start + csize);
+    out[name] = method === 0 ? data : new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  }
+  return out;
+}
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+// zip bez komprese (Excel ho otevře normálně)
+function zipStore(files) {
+  const te = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const [name, data] of Object.entries(files)) {
+    const nb = te.encode(name), crc = crc32(data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true);
+    parts.push(h, nb, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+    cen.push(c, nb); off += 30 + nb.length + data.length;
+  }
+  const csz = cen.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22)), n = Object.keys(files).length;
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, n, true); e.setUint16(10, n, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const colName = n => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
+const xEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+async function xlsxBuild(y, m, E, fond = {}) {
+  const res = await fetch(XT.file, { cache: 'no-cache' }); if (!res.ok) throw new Error('TPL');
+  const F = await unzipBytes(await res.arrayBuffer()), td = new TextDecoder(), te = new TextEncoder();
+  const shared = [...td.decode(F['xl/sharedStrings.xml'] || new Uint8Array()).matchAll(/<si>([\s\S]*?)<\/si>/g)].map(x => xmlDec([...x[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(t => t[1]).join('')));
+  const wbx = td.decode(F['xl/workbook.xml']), rel = td.decode(F['xl/_rels/workbook.xml.rels']);
+  const n = dim(y, m), used = new Set(), missing = [];
+  const catOf = (yy, mm, d) => { const we = dowIdx(yy, mm, d) >= 5; return isHoliday(yy, mm, d) && !we ? 'H' : we ? 'E' : 'W'; };
+  const ratio = id => (person(id)?.fond || 160) / 160;
+  let holD = 0; for (let d = 1; d <= n; d++) if (isHoliday(y, m, d) && dowIdx(y, m, d) < 5) holD++;
+  for (const sm of wbx.matchAll(/<sheet\b[^>]*\/>/g)) {
+    const rid = sm[0].match(/r:id="([^"]+)"/)[1], path = 'xl/' + rel.match(new RegExp(`Id="${rid}"[^>]*Target="([^"]+)"`))[1];
+    let x = td.decode(F[path]);
+    const cells = []; // [ref, col, row, attrs, body]
+    for (const c of x.matchAll(/<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) cells.push({ col: colIdx(c[1]), row: +c[2], attrs: c[3], body: c[4] || '' });
+    const valOf = c => { const v = c.body.match(/<v>([^<]*)<\/v>/)?.[1]; if (v == null) return c.body.includes('<is>') ? xmlDec(c.body.replace(/<[^>]+>/g, '')) : null; return /t="s"/.test(c.attrs) ? shared[+v] : v; };
+    const at = new Map(cells.map(c => [c.col + ':' + c.row, c]));
+    // bloky lidí podle jména v řádku 2 (jméno je ve 4. sloupci bloku)
+    const blocks = cells.filter(c => c.row === 2 && valOf(c)).map(c => ({ day: c.col - 3, name: valOf(c) }));
+    // styly podle typu dne v šabloně: nejčastější styl ve sloupci pro W/E/H
+    const sty = {};
+    for (const c of cells) if (c.row >= 5 && c.row <= 33) { const k = catOf(XT.y, XT.m, c.row - 3), s = c.attrs.match(/\bs="(\d+)"/)?.[1] || '0'; ((sty[c.col] ??= { W: {}, E: {}, H: {} })[k][s] = (sty[c.col][k][s] || 0) + 1); }
+    const best = (col, k) => { const o = sty[col]?.[k]; if (!o) return null; return Object.entries(o).sort((a, b) => b[1] - a[1])[0][0]; };
+    const set = new Map(); // klíč col:row → { v, str, s, clear }
+    for (const b of blocks) {
+      const p = S.staff.find(q => norm(q.name) === norm(b.name)); if (p) used.add(p.id);
+      for (let r = 4; r <= 34; r++) {
+        const d = r - 3, k = d <= n ? catOf(y, m, d) : 'W';
+        for (let o = 0; o < 7; o++) { const col = b.day + o, s = best(col, k); const ch = { s }; if (o > 0) ch.clear = true; set.set(col + ':' + r, ch); }
+        if (r >= 32) Object.assign(set.get(b.day + ':' + r), d <= n ? { v: d } : { clear: true });
+        const e = p && d <= n ? E[p.id]?.[d] : null; if (!e) continue;
+        const put = (o, v) => Object.assign(set.get((b.day + o) + ':' + r), typeof v === 'number' ? { v } : { str: v });
+        if (e.time) put(1, e.time);
+        if (e.note === 'x') put(2, 'x');
+        if (num(e.pvvc)) put(3, num(e.pvvc)); if (num(e.ps)) put(4, num(e.ps)); if (num(e.nahr)) put(5, num(e.nahr));
+        if (e.byt) put(6, `${e.byt}.`);
+      }
+      // řádek 43: „Fond pr.doby: 160+8“ (fond + svátky ve všední dny)
+      const fc = cells.find(c => c.row === 43 && c.col > b.day && c.col < b.day + 7 && /\d+\+\d+/.test(valOf(c) || ''));
+      if (fc && p) { const f = fond[p.id] ?? S.fonds?.[ymKey(y, m)]?.[p.id] ?? fondOf(p.id, y, m); set.set(fc.col + ':43', { str: `${fmtH(f)}+${fmtH(holD * 8 * ratio(p.id))}` }); }
+    }
+    // název měsíce v řádku 1
+    for (const c of cells) if (c.row === 1 && MONTHS.includes(String(valOf(c) || '').trim().toLowerCase())) set.set(c.col + ':1', { str: MONTHS[m] });
+    // uložené výsledky vzorců (číslo dne, součty, fond) – kvůli náhledu v telefonu a importu
+    const numAt = (c, r) => { const ch = set.get(c + ':' + r); if (ch) return ch.v != null ? +ch.v : 0; const t = at.get(c + ':' + r); const v = t && !/<f/.test(t.body) ? +valOf(t) : 0; return isFinite(v) ? v : 0; };
+    const fval = {};
+    for (const c of cells) {
+      if (!/<f/.test(c.body)) continue; const ftx = c.body.match(/<f[^>]*>([^<]*)<\/f>/)?.[1] || '';
+      if (c.row >= 5 && c.row <= 31) fval[c.col + ':' + c.row] = c.row - 3;
+    }
+    const evalF = (ftx, c) => {
+      if (!ftx) return c.row === 35 ? Array.from({ length: 31 }, (_, i) => numAt(c.col, i + 4)).reduce((a, b) => a + b, 0) : 0;
+      return ftx.split('+').reduce((sum, t) => { t = t.trim(); const sm = t.match(/^SUM\(([A-Z]+)(\d+):([A-Z]+)(\d+)\)$/i); if (sm) { let z = 0; for (let r = +sm[2]; r <= +sm[4]; r++) for (let cc = colIdx(sm[1]); cc <= colIdx(sm[3]); cc++) z += numAt(cc, r); return sum + z; } const rm = t.match(/^([A-Z]+)(\d+)$/); if (rm) { const k = colIdx(rm[1]) + ':' + rm[2]; return sum + (fval[k] ?? numAt(colIdx(rm[1]), +rm[2])); } return sum + (+t || 0); }, 0);
+    };
+    for (const row of [35, 36]) for (const c of cells) if (c.row === row && /<f/.test(c.body)) fval[c.col + ':' + c.row] = evalF(c.body.match(/<f[^>]*>([^<]*)<\/f>/)?.[1] || '', c);
+    x = x.replace(/<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (all, cn, rw, attrs, body) => {
+      const fk = colIdx(cn) + ':' + rw;
+      if (body && /<f/.test(body) && fval[fk] != null) { const ch0 = set.get(fk); let a0 = attrs; if (ch0?.s != null) a0 = /\bs="/.test(a0) ? a0.replace(/\bs="\d+"/, `s="${ch0.s}"`) : a0 + ` s="${ch0.s}"`; return `<c r="${cn}${rw}"${a0.replace(/\s*t="[^"]*"/, '')}>${body.replace(/<v>[^<]*<\/v>/, '')}<v>${Math.round(fval[fk] * 100) / 100}</v></c>`; }
+      const ch = set.get(fk); if (!ch) return all;
+      let a = attrs; if (ch.s != null) a = /\bs="/.test(a) ? a.replace(/\bs="\d+"/, `s="${ch.s}"`) : a + ` s="${ch.s}"`;
+      if (ch.str != null) return `<c r="${cn}${rw}"${a.replace(/\s*t="[^"]*"/, '')} t="inlineStr"><is><t>${xEsc(ch.str)}</t></is></c>`;
+      if (ch.v != null) return `<c r="${cn}${rw}"${a.replace(/\s*t="[^"]*"/, '')}><v>${ch.v}</v></c>`;
+      if (ch.clear) return `<c r="${cn}${rw}"${a.replace(/\s*t="[^"]*"/, '')}/>`;
+      return body ? `<c r="${cn}${rw}"${a}>${body}</c>` : `<c r="${cn}${rw}"${a}/>`;
+    });
+    F[path] = te.encode(x);
+  }
+  S.staff.forEach(p => { if (!used.has(p.id) && Object.keys(E[p.id] || {}).length) missing.push(p.name); });
+  const cap = MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1);
+  return { blob: zipStore(F), name: `${String(m + 1).padStart(2, '0')}. ${cap} ${y} denní.xlsx`, missing };
+}
+async function xlsxDeliver(y, m, E, fond) {
+  toast('Připravuji Excel…');
+  try {
+    const { blob, name, missing } = await xlsxBuild(y, m, E, fond);
+    if (missing.length) toast(`V šabloně chybí: ${missing.join(', ')}`);
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }).catch(() => {}); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  } catch (e) { console.error(e); toast('Excel se nepovedlo vytvořit'); }
 }
 
 /* ---------- spodní panely ---------- */
@@ -2873,6 +2998,7 @@ document.addEventListener('click', ev => {
     case 'planCell': { const P = UI.plan; if (!P.res) break; const d = +el.dataset.d, b = +el.dataset.b; P.sel = P.sel?.d === d && P.sel?.b === b ? null : { d, b }; planRe(); setTimeout(() => $('.ppick')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30); break; }
     case 'planPick': planPick(el.dataset.id); break;
     case 'planPublish': planPublish(); break;
+    case 'planXlsx': { const P = UI.plan; if (P?.res) xlsxDeliver(P.y, P.m, P.res.E, P.res.fond); break; }
     case 'planFlip': planFlip(+el.dataset.b); break;
     case 'planRemind': planRemind(); break;
     case 'readAll': if (ownNotifs()) { myNotifs().forEach(n => n.read = true); save(); } else admMark(myNotifs().map(n => n.id)); closeSheet(); render(); break;
