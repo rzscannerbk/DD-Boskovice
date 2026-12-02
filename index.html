@@ -281,6 +281,55 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
 .ddock{display:grid;gap:8px;margin-top:8px}
 .ddock .btn{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:700;padding:10px 6px;border-radius:16px}
 .ddock .btn span{font-size:20px;line-height:1}
+.profbtn .chav{width:34px;height:34px;font-size:13px}
+.chav{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;color:#1C1B20;font-weight:800;font-size:15px}
+.chav.big{width:52px;height:52px}
+.chrow{display:flex;gap:12px;align-items:center;width:100%;border:0;background:var(--card);border-radius:16px;padding:10px 12px;text-align:left;min-height:64px}
+.chrb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.chrt{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.chrt b{font-size:15.5px}.chrt small{color:var(--muted);font-size:12px;flex:none}
+.chrl{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13.5px}.chrl span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chrl i{font-style:normal;min-width:22px;height:22px;border-radius:11px;background:var(--amber);color:#1C1B20;font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 6px}
+.chrow.un .chrl{color:var(--text);font-weight:600}
+body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open .toast{z-index:250}body.chat-open nav.tabs{display:none}
+#chatView{position:fixed;left:0;right:0;top:0;height:100%;z-index:150;background:var(--bg);display:flex;flex-direction:column;animation:chIn .22s ease}
+@keyframes chIn{from{transform:translateX(30%);opacity:.4}to{transform:none;opacity:1}}
+.chv-h{display:flex;align-items:center;gap:10px;padding:calc(var(--safe-top) + 8px) 12px 10px 6px;border-bottom:1px solid var(--line);background:var(--bg)}
+.chv-back{border:0;background:none;width:40px;height:44px;display:grid;place-items:center;color:var(--amber)}
+.chv-ht{display:flex;flex-direction:column;min-width:0}.chv-ht b{font-size:16.5px}.chv-ht small{color:var(--muted);font-size:12.5px}
+.chv-msgs{flex:1;overflow-y:auto;padding:10px 12px 6px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.chv-none{margin:auto;text-align:center;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:6px;padding:60px 20px}.chv-none b{color:var(--text);font-size:16px}
+.chv-day{text-align:center;font-size:12px;font-weight:700;color:var(--muted);margin:14px 0 8px}
+.chv-m{display:flex;flex-direction:column;align-items:flex-start;margin:2px 0}.chv-m.mine{align-items:flex-end}
+.chv-who{font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 2px 10px}
+.chv-bub{max-width:80%;background:var(--card2);border-radius:18px 18px 18px 6px;padding:8px 12px 6px;font-size:15.5px;line-height:1.35;word-wrap:break-word;overflow-wrap:anywhere;cursor:pointer}
+.chv-m.mine .chv-bub{background:var(--amber);color:#1C1B20;border-radius:18px 18px 6px 18px}
+.chv-m.mine .chv-bub a{color:#1C1B20}.chv-bub a{color:var(--amber)}
+.chv-bub.pic{padding:4px 4px 6px}.chv-bub.pic .chv-tx{display:block;padding:4px 8px 0}
+.chv-bub img{display:block;max-width:100%;max-height:320px;border-radius:14px}
+.chv-meta{display:block;text-align:right;font-size:10.5px;opacity:.6;margin-top:2px;padding-right:4px}
+.chv-q{display:block;border-left:3px solid currentColor;padding:2px 8px;margin:2px 0 6px;border-radius:4px;font-size:13px;opacity:.8;background:#0002}.chv-q b{display:block;font-size:12px}
+.chv-del{font-style:italic;opacity:.65}
+.chv-rx{display:flex;gap:4px;margin-top:-4px;z-index:1}.chv-rx button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:1px 7px;font-size:13px;color:var(--text)}.chv-rx button.my{border-color:var(--amber)}
+.chv-seen{text-align:right;font-size:11.5px;color:var(--muted);margin:2px 4px 6px}
+.chv-in{border-top:1px solid var(--line);padding:8px 10px calc(8px + var(--safe-bot));background:var(--bg)}
+.chv-row{display:flex;gap:8px;align-items:flex-end}
+.chv-row textarea{flex:1;resize:none;border:0;border-radius:20px;background:var(--card2);padding:10px 14px;line-height:1.3;max-height:130px;outline:none;overflow-y:hidden}
+.chv-ib,.chv-send{width:42px;height:42px;border-radius:21px;border:0;display:grid;place-items:center;flex:none;background:var(--card2);color:var(--muted)}
+.chv-send{background:var(--amber);color:#1C1B20}
+.chv-bar{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:13px}.chv-bar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chv-bar button,.chv-stage button{border:0;background:var(--card2);width:28px;height:28px;border-radius:14px;color:var(--text)}
+.chv-stage{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13px;color:var(--muted)}.chv-stage img{width:56px;height:56px;object-fit:cover;border-radius:10px}.chv-stage span{flex:1}
+.chrx-pick{display:flex;justify-content:space-between;background:var(--card);border-radius:30px;padding:6px 8px}
+.chrx-pick button{border:0;background:none;font-size:28px;width:46px;height:46px;border-radius:23px}.chrx-pick button.my{background:color-mix(in srgb,var(--amber) 25%,transparent)}
+.chimgv{position:fixed;inset:0;z-index:300;background:#000e;display:grid;place-items:center;padding:20px}.chimgv img{max-width:100%;max-height:100%;border-radius:8px}
+.chday{display:flex;flex-direction:column;gap:6px;width:100%;border:0;background:var(--card);border-radius:16px;padding:12px 14px;text-align:left;border-left:4px solid var(--amber)}
+.chday.zitra{border-left-color:var(--blue)}.chday.vcera,.chday.archiv{border-left-color:var(--muted)}
+.chst{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:10px;background:color-mix(in srgb,var(--amber) 22%,transparent);color:var(--amber);flex:none}
+.chday.zitra .chst{background:color-mix(in srgb,var(--blue) 22%,transparent);color:var(--blue)}.chday.vcera .chst,.chday.archiv .chst{background:var(--card2);color:var(--muted)}
+.chmem,.chv-mem{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;font-weight:700}.chmem span,.chv-mem span{color:var(--bc)}.chmem span.me{text-decoration:underline;text-underline-offset:3px}
+.chday .chrl small{color:var(--muted);font-size:12px;flex:none}
+.chav.cal{background:var(--amber);border-radius:14px;flex-direction:column;line-height:1;font-size:18px;display:flex;align-items:center;justify-content:center}.chav.cal small{font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+.chv-ro{text-align:center;color:var(--muted);font-size:13px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -291,7 +340,7 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
   <button data-tab="flats"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Byty</button>
   <button class="fab" data-act="fab" aria-label="Přidat"><span class="fabin"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
   <button data-tab="swaps"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>Výměny<span class="nbadge hidden" id="swBadge"></span></button>
-  <button data-tab="more"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/></svg>Profil</button>
+  <button data-tab="chat"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Chat<span class="nbadge hidden" id="chBadge"></span></button>
 </nav>
 
 <div id="sheetRoot"></div>
@@ -304,8 +353,13 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.08';
+const VERSION = '2.09';
 const CHANGELOG = [
+  { v: '2.09', date: '2. 12. 2026', items: [
+    'Nový chat: vlákno každé služby (den předem až den po, pak archiv), společné vlákno pro všechny a soukromé zprávy – odpovědi, reakce, úpravy, mazání, fotky a „přečteno“',
+    'Zvoneček zrušen – oznámení o výměnách a akcích jsou v záložce Výměny',
+    'Profil je nahoře vpravo, místo něj je dole Chat'
+  ]},
   { v: '2.08', date: '2. 12. 2026', items: [
     'Nový detail dne: hlavička v barvě bytu s časovou lištou a průběh dne s akcemi v jejich čase'
   ]},
@@ -632,13 +686,42 @@ function notify(to, type, ref, text) { (S.notifs ??= []).push({ id: 'n' + Date.n
 function clearNotifs(ref) { /* žádosti o doprovod se skryjí samy, když akce už není otevřená */ }
 const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me && !(n.type === 'event' && n.text.startsWith('Hledá se') && (S.events || []).find(e => e.id === n.ref)?.status !== 'open')).sort((a, b) => b.created - a.created);
 const unreadCount = () => myNotifs().filter(n => !n.read).length;
+function profBtn() {
+  const p = S.me ? person(S.me) : null;
+  return `<button class="iconbtn profbtn" data-act="tab" data-tab="more" aria-label="Můj profil">${p ? `<span class="chav" style="background:${bytCol(p.byt)}">${esc(initials(p.name))}</span>` : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/></svg>'}</button>`;
+}
 function bellBtn() {
   const c = unreadCount();
   return `<button class="iconbtn bell" data-act="inbox" aria-label="Oznámení${c ? ', ' + c + ' nepřečtených' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${c ? `<span class="nbadge">${c}</span>` : ''}</button>`;
 }
+// odznak Výměny = nepřečtená oznámení + čekající žádosti o výměnu, na které ještě neupozorňuje nepřečtené oznámení
+function swTabBadge() {
+  if (!S.me) return 0;
+  const un = myNotifs().filter(n => !n.read);
+  return un.length + (S.swaps || []).filter(s => s.status === 'pending' && s.to === S.me && !un.some(n => n.ref === s.id)).length;
+}
+function navBadges() {
+  if (CH.me) chSyncDays();
+  [['#swBadge', swTabBadge()], ['#chBadge', chatBadge()]].forEach(([id, c]) => { const b = $(id); if (b) { b.textContent = c > 99 ? '99+' : c; b.classList.toggle('hidden', !c); } });
+  updateAppBadge();
+}
 function updateAppBadge() {
-  const c = S.me ? unreadCount() + swapBadge() : 0;
+  const c = S.me ? swTabBadge() + chatBadge() : chatBadge();
   try { if ('setAppBadge' in navigator) { c ? navigator.setAppBadge(c) : navigator.clearAppBadge(); } } catch (e) {}
+}
+function notifItem(n) {
+  const ev = n.type === 'event' ? (S.events || []).find(x => x.id === n.ref) : null;
+  const T = ev ? (EVT[ev.type] || EVT.jine) : null;
+  return `<button class="notif ${n.read ? '' : 'unread'}" data-act="openNotif" data-n="${n.id}">
+    <span class="evic" style="background:${T ? T.c : 'var(--teal)'}">${T ? evIcon(ev.type) : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg>'}</span>
+    <span class="grow"><span>${esc(n.text)}</span><span class="sub">${new Date(n.created).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></span>${n.read ? '' : '<i class="udot"></i>'}</button>`;
+}
+// po otevření Výměn se oznámení za chvíli označí jako přečtená (zvýraznění zůstane do dalšího překreslení)
+let notifT = 0;
+function markNotifsSoon() {
+  clearTimeout(notifT);
+  if (!myNotifs().some(n => !n.read)) return;
+  notifT = setTimeout(() => { if (UI.tab !== 'swaps') return; myNotifs().forEach(n => { n.read = true; }); save(); navBadges(); }, 2500);
 }
 function openInbox() {
   const L = myNotifs();
@@ -653,9 +736,9 @@ function openInbox() {
 }
 function openNotif(id) {
   const n = (S.notifs || []).find(x => x.id === id); if (!n) return;
-  n.read = true; save(); updateAppBadge(); closeSheet();
+  n.read = true; save(); navBadges(); closeSheet();
   if (n.type === 'event') { if ((S.events || []).some(x => x.id === n.ref)) openEventForm(n.ref); else toast('Akce už neexistuje'); }
-  else { UI.tab = 'swaps'; render(); }
+  else if (UI.tab !== 'swaps') { UI.tab = 'swaps'; render(); }
 }
 async function enableNotifications() {
   if (!('Notification' in window)) { toast('Tento prohlížeč oznámení nepodporuje – nainstaluj aplikaci na plochu'); return; }
@@ -742,8 +825,10 @@ function renderSwaps() {
   const other = L.filter(s => s.status === 'pending' && s.to !== S.me && s.from !== S.me);
   const done = L.filter(s => s.status !== 'pending').slice(0, 20);
   const sec = (t, a) => a.length ? `<div class="label">${t}</div><div class="stack">${a.map(swapCard).join('')}</div>` : '';
+  const N = myNotifs().slice(0, 30);
   return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Výměny</h1></div>
     <button class="btn primary" data-act="newSwap">+ Nová</button></header>
+    ${N.length ? `<div class="label">Oznámení – výměny a akce</div><div class="stack" style="gap:8px">${N.map(notifItem).join('')}</div>` : ''}
     ${L.length ? '' : `<div class="card empty"><b>Zatím žádné výměny</b>Vyber svoji směnu, kolegu a napiš popis výměny. Po jeho souhlasu se směny v rozpisu prohodí samy.</div>`}
     ${sec('Čeká na tvůj souhlas', forMe)}${sec('Moje žádosti', mine)}${sec('Ostatní čekající', other)}${sec('Vyřízené', done)}`;
 }
@@ -889,6 +974,7 @@ function listenStaff() {
     CLOUD.state = 'ready';
     if (!CLOUD.started) startListeners();
     if (S.me !== prevMe) listenNotifs();
+    startChat();
     scheduleRender();
   }, err => { console.warn(err); CLOUD.state = 'pending'; render(); }));
 }
@@ -1013,15 +1099,15 @@ const viewedId = () => UI.view || S.me || S.staff[0]?.id;
 /* ---------- vykreslení ---------- */
 function render() {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === UI.tab));
-  const nb = $('#swBadge'), cnt = S.me ? swapBadge() : 0; nb.textContent = cnt; nb.classList.toggle('hidden', !cnt);
-  updateAppBadge();
+  navBadges();
   const app = $('#app');
   const authed = CLOUD.state === 'ready' && !location.hostname.endsWith('github.io');
   document.body.classList.toggle('noauth', !authed);
   if (!authed) { app.innerHTML = renderAuth(); return; }
   if (isAdmin() && !S.staff.length) { app.innerHTML = renderSetup(); return; }
-  if (!S.me && UI.tab !== 'more') { app.innerHTML = renderWelcome(); return; }
-  app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, swaps: renderSwaps, more: renderMore })[UI.tab]();
+  if (!S.me && UI.tab !== 'more' && UI.tab !== 'chat') { app.innerHTML = renderWelcome(); return; }
+  app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, swaps: renderSwaps, more: renderMore, chat: renderChat })[UI.tab]();
+  if (UI.tab === 'swaps') markNotifsSoon();
   if (UI.tab === 'flats') mountStrip(false);
   if (UI.tab === 'month') mountMonthSwipe();
   if (UI.tab === 'home' && UI.lastTab !== 'home') {
@@ -1113,7 +1199,7 @@ function renderHome() {
   }).join('');
   return `<div class="homeTop"><header class="top"><div><div class="eyebrow">Služby DD Boskovice · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídá'}</div><h1>Moje směny</h1></div>
     <div class="row"><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
-    ${bellBtn()}</div></header>${hero}
+    ${profBtn()}</div></header>${hero}
 </div>
     <div class="stack" style="gap:8px;padding-bottom:60vh">${rows || '<div class="empty">Žádné služby.</div>'}</div>`;
 }
@@ -1208,7 +1294,7 @@ function renderFlats() {
     const sep = dd === 1 ? `<span class="msep">${MONTHS[mm]}</span>` : '';
     return `${sep}<button class="dbtn ${cls}" data-act="fday" data-date="${yy}-${mm}-${dd}"><small>${DOW[di]}</small><b>${dd}</b></button>`;
   }).join('');
-  return `<div class="stickytop"><div class="titlerow"><h1 class="apptitle">Služby DD Boskovice</h1><div class="row">${bellBtn()}<button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button></div></div><div class="daystrip" id="strip">${items}</div></div><div id="flatBody">${flatBody(y, m, d)}</div>`;
+  return `<div class="stickytop"><div class="titlerow"><h1 class="apptitle">Služby DD Boskovice</h1><div class="row">${profBtn()}<button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button></div></div><div class="daystrip" id="strip">${items}</div></div><div id="flatBody">${flatBody(y, m, d)}</div>`;
 }
 function flatBody(y, m, d) {
   const F = flatsFor(y, m, d);
@@ -1708,6 +1794,342 @@ async function importJson(file) {
   } catch (e) { toast('Neplatný soubor zálohy'); }
 }
 
+/* ---------- chat (podle Služeb MP): společné vlákno „vsichni“ + soukromé zprávy dm_<id>_<id> ----------
+   chats/{tid}            typ, members (jen dm), count, seen{id: počet}, lastSeen{id: čas}, last{text, from, at}
+   chats/{tid}/msgs/{id}  from, text, image, at, replyTo{id, from, text}, rx{klic: [id]}, edited, deleted */
+const CH = { days: {}, dayUnsubs: {}, archDocs: {}, view: null, threads: {}, all: null, tid: null, peer: null, msgs: [], me: null, reply: null, edit: null, img: null, pick: false, atBottom: true, first: true };
+const RX = [['palec', '👍'], ['srdce', '❤️'], ['smich', '😂'], ['wow', '😮'], ['smutek', '😢'], ['diky', '🙏']];
+const RXE = Object.fromEntries(RX);
+const CHI = {
+  back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  cam: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  send: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20.5 21 12 3 3.5l2.4 7.1L14 12l-8.6 1.4z"/></svg>',
+  chat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>'
+};
+const chatMe = () => CLOUD.admin ? 'admin' : CLOUD.myStaff || null;
+const chName = id => id === 'admin' ? 'Správce' : person(id)?.name || 'Neznámý';
+const chSur = id => chName(id).split(' ')[0];
+const chDmId = (a, b) => 'dm_' + [a, b].sort().join('_');
+const chThread = tid => tid === 'vsichni' ? CH.all : chIsDay(tid) ? (CH.days[tid] || CH.archDocs[tid] || null) : CH.threads[tid] || null;
+/* vlákna služeb d_RRRR-MM-DD: vidí je jen ti, kdo ten den slouží (a správce); aktivní den předem, v den služby a den po ní, pak archiv */
+const chIsDay = tid => tid.startsWith('d_');
+const chDayDate = tid => { const [y, m, d] = tid.slice(2).split('-').map(Number); return new Date(y, m - 1, d); };
+const chDayTid = dt => 'd_' + dKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
+const chServes = (pid, dt) => isShift(getE(pid, dt.getFullYear(), dt.getMonth(), dt.getDate()));
+const chDayBy = (pid, dt) => bytOf(pid, dt.getFullYear(), dt.getMonth(), dt.getDate());
+const chDayMembers = dt => S.staff.filter(p => chServes(p.id, dt)).sort((a, b) => (chDayBy(a.id, dt) || 9) - (chDayBy(b.id, dt) || 9));
+function chDayState(tid) {
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), diff = Math.round((chDayDate(tid) - t0) / 864e5);
+  return diff > 1 ? 'skryte' : diff === 1 ? 'zitra' : diff === 0 ? 'dnes' : diff === -1 ? 'vcera' : 'archiv';
+}
+const chDayTitle = (tid, short) => { const dt = chDayDate(tid); return `Služba · ${short ? DOW[(dt.getDay() + 6) % 7].toLowerCase() : DOW_LONG[(dt.getDay() + 6) % 7]} ${dt.getDate()}. ${dt.getMonth() + 1}.`; };
+const chMine = dt => CH.me === 'admin' || chServes(CH.me, dt);
+function chSyncDays() {
+  if (!CH.me) return;
+  const want = [-1, 0, 1].map(o => new Date(now.getFullYear(), now.getMonth(), now.getDate() + o)).filter(chMine).map(chDayTid);
+  const key = want.join(','); if (key === CH.dayKey) return; CH.dayKey = key;
+  const { db, doc, onSnapshot } = FB;
+  Object.keys(CH.dayUnsubs).forEach(tid => { if (!want.includes(tid)) { CH.dayUnsubs[tid](); delete CH.dayUnsubs[tid]; delete CH.days[tid]; } });
+  want.forEach(tid => {
+    if (CH.dayUnsubs[tid]) return;
+    CH.dayUnsubs[tid] = onSnapshot(doc(db, 'chats', tid), s => { CH.days[tid] = s.exists() ? s.data() : null; chatChanged(); }, e => console.warn('chat služba', e));
+  });
+}
+async function chLoadArchive() {
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), list = [];
+  for (let o = 2; o <= 90 && list.length < 40; o++) { const dt = new Date(t0); dt.setDate(dt.getDate() - o); if (chMine(dt) && chDayMembers(dt).length) list.push(chDayTid(dt)); }
+  CH.archList = list; CH.archBusy = true; render();
+  const { db, doc, getDoc } = FB;
+  await Promise.all(list.map(tid => getDoc(doc(db, 'chats', tid)).then(s => { if (s.exists()) CH.archDocs[tid] = s.data(); }).catch(() => {})));
+  CH.archBusy = false; if (UI.tab === 'chat' && CH.view === 'arch') render();
+}
+const chPeerOf = tid => tid === 'vsichni' || chIsDay(tid) ? null : (chThread(tid)?.members || []).find(x => x !== CH.me) || CH.peer || CH.me;
+const chUnread = t => t ? Math.max(0, (t.count || 0) - ((t.seen || {})[CH.me] || 0)) : 0;
+const chatBadge = () => !CH.me ? 0 : chUnread(CH.all) + Object.values(CH.threads).reduce((s, t) => s + chUnread(t), 0) + Object.values(CH.days).reduce((s, t) => s + chUnread(t), 0);
+const chHm = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function chDay(t) {
+  const d = new Date(t), a = new Date(); a.setHours(0, 0, 0, 0); const x = new Date(d); x.setHours(0, 0, 0, 0);
+  const diff = Math.round((a - x) / 864e5);
+  return diff === 0 ? 'Dnes' : diff === 1 ? 'Včera' : `${(w => w[0].toUpperCase() + w.slice(1))(DOW_LONG[(d.getDay() + 6) % 7])} ${d.getDate()}. ${d.getMonth() + 1}.`;
+}
+function chWhen(t) {
+  if (!t) return '';
+  const d = new Date(t), a = new Date();
+  if (d.toDateString() === a.toDateString()) return chHm(t);
+  const diff = Math.round((new Date(a).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  return diff === 1 ? 'včera' : diff < 7 ? DOW[(d.getDay() + 6) % 7].toLowerCase() : `${d.getDate()}. ${d.getMonth() + 1}.`;
+}
+const chLink = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, '<br>');
+function chAv(id, big) {
+  const cls = 'chav' + (big ? ' big' : '');
+  if (!id) return `<span class="${cls}" style="background:var(--amber)">VŠ</span>`;
+  if (id === 'admin') return `<span class="${cls}" style="background:var(--violet)">SP</span>`;
+  return `<span class="${cls}" style="background:${bytCol(person(id)?.byt)}">${esc(initials(chName(id)))}</span>`;
+}
+
+/* --- data --- */
+function startChat() {
+  const me = chatMe(); if (!me || !window.FB?.writeBatch || CH.me === me) return;
+  stopChat(); CH.me = me;
+  const { db, collection, doc, query, where, onSnapshot } = FB;
+  CH.unsubA = onSnapshot(doc(db, 'chats', 'vsichni'), s => { CH.all = s.exists() ? s.data() : null; chatChanged(); }, e => console.warn('chat', e));
+  CH.unsubT = onSnapshot(query(collection(db, 'chats'), where('members', 'array-contains', me)), s => {
+    CH.threads = {}; s.docs.forEach(d => { CH.threads[d.id] = d.data(); }); chatChanged();
+  }, e => console.warn('chat', e));
+  CH.dayKey = null; chSyncDays();
+}
+function stopChat() { ['unsubA', 'unsubT', 'unsubM'].forEach(k => { if (CH[k]) { CH[k](); CH[k] = null; } }); Object.values(CH.dayUnsubs).forEach(u => u()); CH.dayUnsubs = {}; CH.days = {}; CH.dayKey = null; CH.me = null; CH.msgFor = null; }
+function chatChanged() {
+  if (CH.tid) { if (CH.msgFor !== CH.tid && chThread(CH.tid)) chSubMsgs(); chRenderHead(); chRenderMsgs(); chMarkSeen(); }
+  if (UI.tab === 'chat' && !CH.tid) scheduleRender(); else navBadges();
+}
+function chSubMsgs() {
+  if (CH.unsubM) { CH.unsubM(); CH.unsubM = null; }
+  const tid = CH.tid; CH.msgFor = null;
+  if (tid !== 'vsichni' && !chIsDay(tid) && !chThread(tid)) return; // nové soukromé vlákno vznikne až první zprávou
+  const { db, collection, query, orderBy, limitToLast, onSnapshot } = FB;
+  CH.msgFor = tid;
+  CH.unsubM = onSnapshot(query(collection(db, 'chats', tid, 'msgs'), orderBy('at'), limitToLast(300)), s => {
+    if (CH.tid !== tid) return;
+    CH.msgs = s.docs.map(d => ({ ...d.data(), id: d.id, _pend: !!d.metadata?.hasPendingWrites }));
+    chRenderMsgs(); chMarkSeen();
+  }, e => { console.warn('chat zprávy', e); });
+}
+function chMarkSeen() {
+  const t = chThread(CH.tid); if (!t || document.visibilityState !== 'visible') return;
+  const n = t.count || 0; if (((t.seen || {})[CH.me] || 0) >= n) return;
+  const { db, doc, writeBatch } = FB, b = writeBatch(db);
+  b.set(doc(db, 'chats', CH.tid), { seen: { [CH.me]: n }, lastSeen: { [CH.me]: Date.now() } }, { merge: true });
+  t.seen = { ...(t.seen || {}), [CH.me]: n };
+  b.commit().catch(e => console.warn('chat seen', e));
+  navBadges();
+}
+async function chSend() {
+  const ta = $('#chText'); if (!ta) return;
+  const text = ta.value.trim(), img = CH.img; if (!text && !img) return;
+  const { db, doc, writeBatch, increment } = FB, me = CH.me, tid = CH.tid, at = Date.now(), b = writeBatch(db);
+  const t = chThread(tid);
+  if (CH.edit) {
+    const m = CH.edit; if (!text) return;
+    b.set(doc(db, 'chats', tid, 'msgs', m.id), { text, edited: true }, { merge: true });
+    if (t?.last?.at === m.at && t.last.from === me) b.set(doc(db, 'chats', tid), { last: { ...t.last, text: m.image ? '📷 ' + text : text.slice(0, 140) } }, { merge: true });
+  } else {
+    const msg = { from: me, text, at };
+    if (img) msg.image = img;
+    if (CH.reply) msg.replyTo = { id: CH.reply.id, from: CH.reply.from, text: (CH.reply.text || (CH.reply.image ? '📷 Fotka' : '')).slice(0, 120) };
+    const td = { typ: tid === 'vsichni' ? 'all' : chIsDay(tid) ? 'day' : 'dm', count: increment(1), last: { text: img ? (text ? '📷 ' + text : '📷 Fotka') : text.slice(0, 140), from: me, at }, seen: { [me]: (t?.count || 0) + 1 }, lastSeen: { [me]: at } };
+    if (tid !== 'vsichni' && !chIsDay(tid)) td.members = t?.members || [me, CH.peer].sort();
+    b.set(doc(db, 'chats', tid), td, { merge: true });
+    b.set(doc(db, 'chats', tid, 'msgs', 'm' + at.toString(36) + Math.random().toString(36).slice(2, 6)), msg);
+    CH.atBottom = true;
+  }
+  ta.value = ''; chGrow(ta); CH.reply = CH.edit = CH.img = null; chBar();
+  const wasNew = !t;
+  try { const p = b.commit(); if (wasNew) setTimeout(() => { if (!CH.msgFor && chThread(tid)) chSubMsgs(); }, 300); await p; }
+  catch (e) { console.warn(e); toast('Zprávu se nepodařilo odeslat'); }
+}
+function chSetMsg(m, data) {
+  const { db, doc, writeBatch } = FB, b = writeBatch(db);
+  b.set(doc(db, 'chats', CH.tid, 'msgs', m.id), data, { merge: true });
+  return b;
+}
+function chReact(mid, k) {
+  const m = CH.msgs.find(x => x.id === mid); if (!m) return;
+  const rx = {}; Object.entries(m.rx || {}).forEach(([a, l]) => { rx[a] = (l || []).slice(); });
+  const l = rx[k] || (rx[k] = []), i = l.indexOf(CH.me); i >= 0 ? l.splice(i, 1) : l.push(CH.me);
+  m.rx = rx; chRenderMsgs();
+  chSetMsg(m, { rx }).commit().catch(e => { console.warn(e); toast('Reakci se nepodařilo uložit'); });
+}
+function chDelete(mid) {
+  const m = CH.msgs.find(x => x.id === mid); if (!m) return;
+  const b = chSetMsg(m, { deleted: true, text: '', image: '' }), t = chThread(CH.tid);
+  if (t?.last?.at === m.at && t.last.from === CH.me) b.set(FB.doc(FB.db, 'chats', CH.tid), { last: { ...t.last, text: 'Zpráva byla smazána' } }, { merge: true });
+  b.commit().catch(e => { console.warn(e); toast('Zprávu se nepodařilo smazat'); });
+}
+function chCompress(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      let q = .75, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 650000 && q > .3) { q -= .1; d = c.toDataURL('image/jpeg', q); }
+      res(d);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('obrázek')); };
+    im.src = url;
+  });
+}
+
+/* --- seznam vláken (záložka Chat) --- */
+function chRow(tid, t) {
+  const peer = chPeerOf(tid), un = chUnread(t), last = t?.last;
+  const title = tid === 'vsichni' ? 'Všichni' : chName(peer);
+  const lt = last ? (last.from === CH.me ? 'Ty: ' : tid === 'vsichni' ? chSur(last.from) + ': ' : '') + last.text : tid === 'vsichni' ? 'Zpráva pro celý tým' : 'Zatím žádné zprávy';
+  return `<button class="chrow${un ? ' un' : ''}" data-act="chOpen" data-tid="${esc(tid)}">${chAv(peer)}<span class="chrb"><span class="chrt"><b>${esc(title)}</b><small>${chWhen(last?.at)}</small></span><span class="chrl"><span>${esc(lt)}</span>${un ? `<i>${un > 99 ? '99+' : un}</i>` : ''}</span></span></button>`;
+}
+function chMemHTML(tid) {
+  const dt = chDayDate(tid);
+  return chDayMembers(dt).map(p => `<span style="--bc:${bytCol(chDayBy(p.id, dt))}" class="${p.id === CH.me ? 'me' : ''}">${esc(p.name.split(' ')[0])}</span>`).join('');
+}
+function chDayCard(tid) {
+  const t = chThread(tid), st = chDayState(tid), un = chUnread(t), last = t?.last;
+  const lbl = { zitra: 'Zítra', dnes: 'Dnes', vcera: 'Včera', archiv: 'Archiv' }[st] || '';
+  return `<button class="chday ${st}" data-act="chOpen" data-tid="${tid}"><span class="chrt"><b>${esc(chDayTitle(tid))}</b><span class="chst">${lbl}</span></span>
+    <span class="chmem">${chMemHTML(tid)}</span>
+    <span class="chrl"><span>${last ? esc((last.from === CH.me ? 'Ty' : chSur(last.from)) + ': ' + last.text) : st === 'archiv' ? 'Bez zpráv' : 'Zatím žádné zprávy'}</span>${last ? `<small>${chWhen(last.at)}</small>` : ''}${un && st !== 'archiv' ? `<i>${un}</i>` : ''}</span></button>`;
+}
+function renderChat() {
+  const head = (t, extra = '') => `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>${t}</h1></div>${extra}</header>`;
+  if (!CH.me) return head('Chat') + `<div class="card empty"><b>Chat zatím není dostupný</b>Načítá se, nebo tvůj účet ještě není přiřazený k vychovateli.</div>`;
+  if (CH.pick) {
+    const list = [...S.staff.map(p => p.id), 'admin'].filter(id => id !== CH.me).sort((a, b) => chName(a).localeCompare(chName(b), 'cs'));
+    return head('Nová zpráva', `<button class="btn" data-act="chPick" data-v="0">Zpět</button>`) + `<div class="stack" style="gap:6px">${list.map(id => `<button class="chrow" data-act="chDm" data-id="${esc(id)}">${chAv(id)}<span class="chrb"><span class="chrt"><b>${esc(chName(id))}</b></span><span class="chrl"><span>${id === 'admin' ? 'Správce' : person(id)?.byt ? 'Byt ' + person(id).byt : 'střídá'}</span></span></span></button>`).join('')}</div>`;
+  }
+  if (CH.view === 'arch') {
+    const L = (CH.archList || []).filter(tid => CH.archDocs[tid]?.count);
+    return head('Archiv služeb', `<button class="btn" data-act="chArch" data-v="0">Zpět</button>`)
+      + `<p class="muted small" style="margin:0 2px 12px">Vlákna služeb, ve kterých jsi byl(a). Jen ke čtení.</p>`
+      + (CH.archBusy ? '<div class="card small muted">Načítám…</div>' : L.length ? `<div class="stack" style="gap:8px">${L.map(chDayCard).join('')}</div>` : '<div class="card small muted">Archiv je zatím prázdný. Vlákno se sem přesune den po službě.</div>');
+  }
+  chSyncDays();
+  const days = Object.keys(CH.dayUnsubs).sort();
+  const dms = Object.entries(CH.threads).filter(([, t]) => t.typ === 'dm').sort((a, b) => (b[1].last?.at || 0) - (a[1].last?.at || 0));
+  return head('Chat', `<button class="btn primary" data-act="chPick" data-v="1">+ Nová</button>`)
+    + `<div class="label">Služby</div>` + (days.length ? `<div class="stack" style="gap:8px">${days.map(chDayCard).join('')}</div>` : '<div class="card small muted">Teď nemáš žádnou službu. Vlákno služby se objeví den předem.</div>')
+    + `<div class="label">Společné</div>${chRow('vsichni', CH.all)}`
+    + `<div class="label">Soukromé zprávy</div>`
+    + (dms.length ? `<div class="stack" style="gap:6px">${dms.map(([id, t]) => chRow(id, t)).join('')}</div>` : `<div class="card small muted">Zatím žádné. Napiš kolegovi přes „+ Nová“.</div>`)
+    + `<button class="btn" style="width:100%;margin-top:16px" data-act="chArch" data-v="1">Archiv služeb</button>`;
+}
+
+/* --- otevřené vlákno (celá obrazovka) --- */
+function chOpen(tid, peer) {
+  const ro = chIsDay(tid) && chDayState(tid) === 'archiv';
+  CH.tid = tid; CH.peer = peer || null; CH.reply = CH.edit = CH.img = null; CH.msgs = []; CH.atBottom = true; CH.first = true; CH.pick = false;
+  let v = $('#chatView'); if (!v) { v = document.createElement('div'); v.id = 'chatView'; document.body.appendChild(v); }
+  v.innerHTML = `<div class="chv-h" id="chHead"></div><div class="chv-msgs" id="chMsgs"></div>
+    <div class="chv-in">${ro ? '<p class="chv-ro">Archiv služby – jen ke čtení</p>' : `<div id="chBar"></div><div class="chv-row">
+      <button class="chv-ib" data-act="chPhoto" aria-label="Poslat fotku">${CHI.cam}</button>
+      <textarea id="chText" rows="1" maxlength="2000" placeholder="Zpráva"></textarea>
+      <button class="chv-send" data-act="chSend" aria-label="Odeslat">${CHI.send}</button></div>`}</div>
+    <input type="file" id="chFile" accept="image/*" hidden>`;
+  document.body.classList.add('chat-open');
+  const box = $('#chMsgs'), ta = $('#chText');
+  box.addEventListener('scroll', () => { CH.atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80; }, { passive: true });
+  if (ta) ta.addEventListener('input', () => chGrow(ta));
+  if (ta) ta.addEventListener('focus', () => [150, 400].forEach(ms => setTimeout(() => { if (CH.atBottom) box.scrollTop = box.scrollHeight; }, ms)));
+  $('#chFile').addEventListener('change', async e => {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+    try { CH.img = await chCompress(f); CH.edit = null; chBar(); } catch (er) { toast('Fotku se nepodařilo načíst'); }
+  });
+  // zpět swipem od levého okraje
+  let sx = 0, sy = 0, on = false;
+  v.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; on = sx < 28; }, { passive: true });
+  v.addEventListener('touchmove', e => { if (!on) return; const dx = e.touches[0].clientX - sx; if (Math.abs(e.touches[0].clientY - sy) > Math.abs(dx)) { on = false; v.style.transform = ''; return; } if (dx > 0) v.style.transform = `translateX(${dx}px)`; }, { passive: true });
+  v.addEventListener('touchend', e => { if (!on) return; on = false; const dx = (e.changedTouches[0]?.clientX || 0) - sx; v.style.transition = 'transform .2s ease'; if (dx > 90) { v.style.transform = 'translateX(100%)'; setTimeout(chClose, 180); } else { v.style.transform = ''; setTimeout(() => { v.style.transition = ''; }, 220); } });
+  chFit(); chSubMsgs(); chRenderHead(); chRenderMsgs(); chBar(); chMarkSeen();
+}
+function chClose() {
+  if (CH.unsubM) { CH.unsubM(); CH.unsubM = null; }
+  CH.tid = null; CH.msgFor = null; CH.msgs = [];
+  $('#chatView')?.remove(); document.body.classList.remove('chat-open'); render();
+}
+function chFit() {
+  const v = $('#chatView'), vv = window.visualViewport; if (!v || !vv) return;
+  v.style.height = vv.height + 'px'; v.style.top = vv.offsetTop + 'px';
+  if (CH.atBottom) { const b = $('#chMsgs'); if (b) b.scrollTop = b.scrollHeight; }
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', chFit); visualViewport.addEventListener('scroll', chFit); }
+document.addEventListener('visibilitychange', () => { if (CH.tid) chMarkSeen(); });
+function chGrow(ta) { ta.style.height = 'auto'; const h = ta.scrollHeight + 2; ta.style.height = Math.min(130, h) + 'px'; ta.style.overflowY = h > 130 ? 'auto' : 'hidden'; }
+function chRenderHead() {
+  const h = $('#chHead'); if (!h) return;
+  const tid = CH.tid, peer = chPeerOf(tid), p = person(peer);
+  if (chIsDay(tid)) {
+    const dt = chDayDate(tid), lbl = { zitra: 'zítra', dnes: 'dnes', vcera: 'včera', archiv: 'archiv' }[chDayState(tid)] || '';
+    h.innerHTML = `<button class="chv-back" data-act="chBack" aria-label="Zpět na seznam">${CHI.back}</button><span class="chav cal"><small>${DOW[(dt.getDay() + 6) % 7]}</small>${dt.getDate()}</span><div class="chv-ht"><b>${esc(chDayTitle(tid, true))}${lbl ? ` · ${lbl}` : ''}</b><small class="chv-mem">${chMemHTML(tid)}</small></div>`;
+    return;
+  }
+  const sub = tid === 'vsichni' ? `${S.staff.length} vychovatelů a správce` : peer === 'admin' ? 'Správce' : p?.byt ? 'Byt ' + p.byt : 'střídá';
+  h.innerHTML = `<button class="chv-back" data-act="chBack" aria-label="Zpět na seznam">${CHI.back}</button>${chAv(tid === 'vsichni' ? null : peer)}<div class="chv-ht"><b>${esc(tid === 'vsichni' ? 'Všichni' : chName(peer))}</b><small>${esc(sub)}</small></div>`;
+}
+function chStatus(t, m) {
+  if (m._pend) return 'Odesílá se…';
+  const ls = t?.lastSeen || {}, seen = Object.keys(ls).filter(c => c !== CH.me && ls[c] >= m.at);
+  if (!seen.length) return 'Doručeno ' + chWhen(m.at);
+  if (CH.tid.startsWith('dm_')) return 'Přečteno ' + chWhen(ls[seen[0]]);
+  return 'Přečetli: ' + seen.map(chSur).join(', ');
+}
+function chRenderMsgs() {
+  const box = $('#chMsgs'); if (!box) return;
+  const t = chThread(CH.tid), group = CH.tid === 'vsichni' || chIsDay(CH.tid);
+  let h = '', lastDay = '', lastFrom = null;
+  if (!CH.msgs.length) h = `<div class="chv-none">${CHI.chat}<b>Zatím žádné zprávy</b>Napiš první zprávu.</div>`;
+  const lastMine = [...CH.msgs].reverse().find(m => m.from === CH.me && !m.deleted);
+  for (const m of CH.msgs) {
+    const dl = chDay(m.at); if (dl !== lastDay) { h += `<div class="chv-day">${dl}</div>`; lastDay = dl; lastFrom = null; }
+    const mine = m.from === CH.me;
+    const rx = Object.entries(m.rx || {}).filter(([, a]) => a?.length).map(([k, a]) => `<button class="${a.includes(CH.me) ? 'my' : ''}" data-act="chRx" data-mid="${m.id}" data-k="${k}" title="${esc(a.map(chSur).join(', '))}">${RXE[k] || '?'} ${a.length}</button>`).join('');
+    const body = m.deleted ? '<span class="chv-del">Zpráva byla smazána</span>'
+      : `${m.replyTo ? `<span class="chv-q"><b>${esc(chName(m.replyTo.from))}</b>${esc(m.replyTo.text)}</span>` : ''}${m.image ? `<img src="${m.image}" alt="Fotka" data-act="chImg" data-mid="${m.id}">` : ''}${m.text ? `<span class="chv-tx">${chLink(m.text)}</span>` : ''}`;
+    h += `<div class="chv-m${mine ? ' mine' : ''}">${group && !mine && lastFrom !== m.from ? `<span class="chv-who">${esc(chName(m.from))}</span>` : ''}<div class="chv-bub${m.image && !m.deleted ? ' pic' : ''}"${m.deleted ? '' : ` data-act="chMenu" data-mid="${m.id}"`}>${body}<span class="chv-meta">${m.edited && !m.deleted ? 'upraveno · ' : ''}${chHm(m.at)}</span></div>${rx ? `<div class="chv-rx">${rx}</div>` : ''}</div>`;
+    if (m === lastMine) h += `<div class="chv-seen">${esc(chStatus(t, m))}</div>`;
+    lastFrom = m.from;
+  }
+  const prev = box.scrollTop;
+  box.innerHTML = h;
+  if (CH.first || CH.atBottom) {
+    box.scrollTop = box.scrollHeight; CH.atBottom = true; if (CH.msgs.length) CH.first = false;
+    box.querySelectorAll('img').forEach(i => { if (!i.complete) i.addEventListener('load', () => { if (CH.atBottom) box.scrollTop = box.scrollHeight; }, { once: true }); });
+  } else box.scrollTop = prev;
+}
+function chBar() {
+  const b = $('#chBar'); if (!b) return;
+  let h = '';
+  if (CH.edit) h += `<div class="chv-bar"><span>✎ Upravuješ zprávu</span><button data-act="chCancel" aria-label="Zrušit">✕</button></div>`;
+  else if (CH.reply) h += `<div class="chv-bar"><span>↩ <b>${esc(chName(CH.reply.from))}:</b> ${esc(CH.reply.text || '📷 Fotka')}</span><button data-act="chCancel" aria-label="Zrušit odpověď">✕</button></div>`;
+  if (CH.img) h += `<div class="chv-stage"><img src="${CH.img}" alt=""><span>Fotka připravená – můžeš připsat text</span><button data-act="chUnImg" aria-label="Odebrat fotku">✕</button></div>`;
+  b.innerHTML = h;
+  const ta = $('#chText'); if (ta) ta.placeholder = CH.img ? 'Text k fotce (nepovinné)' : 'Zpráva';
+}
+function chMenu(mid) {
+  const m = CH.msgs.find(x => x.id === mid); if (!m) return;
+  const mine = m.from === CH.me;
+  openSheet(`<div class="chrx-pick">${RX.map(([k, e]) => `<button data-act="chRx" data-mid="${mid}" data-k="${k}" data-close="1" class="${(m.rx?.[k] || []).includes(CH.me) ? 'my' : ''}">${e}</button>`).join('')}</div>
+    <div class="stack" style="gap:6px;margin-top:12px">
+      <button class="btn" data-act="chReply" data-mid="${mid}">↩ Odpovědět</button>
+      ${m.text ? `<button class="btn" data-act="chCopy" data-mid="${mid}">⧉ Kopírovat text</button>` : ''}
+      ${mine && m.text ? `<button class="btn" data-act="chEdit" data-mid="${mid}">✎ Upravit</button>` : ''}
+      ${mine ? `<button class="btn danger" data-act="chDel" data-mid="${mid}">🗑 Smazat</button>` : ''}
+    </div>`);
+}
+function chAct(a, el) {
+  const mid = el.dataset.mid, m = mid ? CH.msgs.find(x => x.id === mid) : null;
+  switch (a) {
+    case 'chOpen': chOpen(el.dataset.tid); break;
+    case 'chArch': CH.view = el.dataset.v === '1' ? 'arch' : null; if (CH.view) chLoadArchive(); else render(); window.scrollTo(0, 0); break;
+    case 'chPick': CH.pick = el.dataset.v === '1'; render(); window.scrollTo(0, 0); break;
+    case 'chDm': { const id = el.dataset.id; CH.pick = false; chOpen(chDmId(CH.me, id), id); break; }
+    case 'chBack': chClose(); break;
+    case 'chSend': chSend(); break;
+    case 'chPhoto': $('#chFile')?.click(); break;
+    case 'chUnImg': CH.img = null; chBar(); break;
+    case 'chCancel': if (CH.edit) $('#chText').value = ''; CH.reply = CH.edit = null; chBar(); break;
+    case 'chMenu': chMenu(mid); break;
+    case 'chRx': chReact(mid, el.dataset.k); if (el.dataset.close) closeSheet(); break;
+    case 'chReply': if (m) { CH.reply = m; CH.edit = null; closeSheet(); chBar(); $('#chText').focus(); } break;
+    case 'chCopy': if (m) { navigator.clipboard?.writeText(m.text).then(() => toast('Zkopírováno'), () => {}); closeSheet(); } break;
+    case 'chEdit': if (m) { CH.edit = m; CH.reply = null; CH.img = null; closeSheet(); const ta = $('#chText'); ta.value = m.text; chGrow(ta); chBar(); ta.focus(); } break;
+    case 'chDel': openSheet(`<h3>Smazat zprávu?</h3><p class="muted small" style="margin:6px 0 14px">U ostatních se místo ní zobrazí „Zpráva byla smazána“.</p><div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn danger" data-act="chDelYes" data-mid="${mid}">Smazat</button></div>`); break;
+    case 'chDelYes': chDelete(mid); closeSheet(); break;
+    case 'chImg': if (m?.image) { const o = document.createElement('div'); o.className = 'chimgv'; o.innerHTML = `<img src="${m.image}" alt="Fotka">`; o.onclick = () => o.remove(); document.body.appendChild(o); } break;
+    default: return false;
+  }
+  return true;
+}
+
 /* ---------- události ---------- */
 document.addEventListener('click', ev => {
   const tab = ev.target.closest('nav.tabs button[data-tab]');
@@ -1719,6 +2141,7 @@ document.addEventListener('click', ev => {
   }
   const el = ev.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
+  if (a.startsWith('ch') && chAct(a, el)) return;
   if (a === 'closeScrim') { if (ev.target === el) closeSheet(); return; }
   switch (a) {
     case 'tab': UI.tab = el.dataset.tab; render(); window.scrollTo(0, 0); break;
@@ -1835,7 +2258,7 @@ setInterval(() => checkUpdate(true), 30 * 60000);
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, reload } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, orderBy, limitToLast, increment, getDoc, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 if (!location.hostname.endsWith('github.io')) {
   const host = location.hostname;
   const app = initializeApp({
@@ -1851,7 +2274,7 @@ if (!location.hostname.endsWith('github.io')) {
   let db;
   try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
   catch (e) { db = initializeFirestore(app, {}); }
-  window.FB = { auth, db, doc, collection, query, where, onSnapshot, writeBatch, onAuthStateChanged, GoogleAuthProvider, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, reload };
+  window.FB = { auth, db, doc, collection, query, where, orderBy, limitToLast, increment, getDoc, onSnapshot, writeBatch, onAuthStateChanged, GoogleAuthProvider, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, reload };
   window.cloudBoot();
 }
 </script>

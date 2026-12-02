@@ -52,5 +52,38 @@ service cloud.firestore {
       allow update: if isUser() && resource.data.to == myStaff()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
     }
+
+    // chat – společné vlákno „vsichni“, soukromé zprávy dm_<id>_<id> a vlákna služeb d_RRRR-MM-DD
+    // (vlákno služby vidí jen ti, kdo ten den podle rozpisu slouží, a správce); správce vystupuje jako 'admin'
+    function chatMe() { return isAdmin() ? 'admin' : myStaff(); }
+    function isDay(tid) { return tid.matches('d_[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
+    function servesOn(tid) {
+      let p = tid.split('_')[1].split('-');
+      let r = /databases/$(db)/documents/roster/$(p[0] + '-' + p[1]);
+      let e = exists(r) ? get(r).data.get('entries', {}).get(myStaff(), {}).get(string(int(p[2])), null) : null;
+      return e != null && ((e.get('time', '') is string && e.get('time', '').size() > 0) || (e.get('pvvc', 0) is number && e.get('pvvc', 0) > 0));
+    }
+    function dayOk(tid) { return isDay(tid) && (isAdmin() || (myStaff() != null && servesOn(tid))); }
+    match /chats/{tid} {
+      allow read: if isUser() && (tid == 'vsichni' || dayOk(tid) || chatMe() in resource.data.members);
+      allow create: if isUser() && (tid == 'vsichni' || dayOk(tid)
+        || (request.resource.data.members is list && request.resource.data.members.size() == 2
+            && chatMe() in request.resource.data.members
+            && tid in ['dm_' + request.resource.data.members[0] + '_' + request.resource.data.members[1],
+                       'dm_' + request.resource.data.members[1] + '_' + request.resource.data.members[0]]));
+      allow update: if isUser() && (tid == 'vsichni' || dayOk(tid) || chatMe() in resource.data.members)
+        && request.resource.data.get('members', []) == resource.data.get('members', []);
+
+      match /msgs/{mid} {
+        function inThread() { return tid == 'vsichni' || dayOk(tid) || chatMe() in get(/databases/$(db)/documents/chats/$(tid)).data.members; }
+        allow read: if isUser() && inThread();
+        allow create: if isUser() && request.resource.data.from == chatMe()
+          && (tid == 'vsichni' || dayOk(tid) || chatMe() in getAfter(/databases/$(db)/documents/chats/$(tid)).data.members);
+        // autor může upravit a smazat, ostatní jen přidat reakci
+        allow update: if isUser() && inThread()
+          && request.resource.data.from == resource.data.from && request.resource.data.at == resource.data.at
+          && (resource.data.from == chatMe() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rx']));
+      }
+    }
   }
 }
