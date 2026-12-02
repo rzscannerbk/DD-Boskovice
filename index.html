@@ -406,8 +406,12 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.35';
+const VERSION = '2.36';
 const CHANGELOG = [
+  { v: '2.36', date: '2. 12. 2026', items: [
+    'Návrh rozpisu nedává kmenové na cizí byty – na cizí byt jde kmenový jen vlastní výměnou',
+    'Byt nikdy nezůstane prázdný: když nikdo nemůže, nastoupí ten, kdo volno zadal jako poslední (dovolená až úplně nakonec)'
+  ]},
   { v: '2.35', date: '2. 12. 2026', items: [
     'Petrášová: středa s kroužkem od 16:30 – bez služby 0+4 nepřímé, při službě se kroužek nepočítá zvlášť',
     'Návrh rozpisu počítá jako výkaz: den úvazku = 5,4 h přímé + 2,6 h nepřímé',
@@ -2015,6 +2019,7 @@ function planGen(y, m, over = {}, seed = 0) {
   const wkFree = (id, ds) => !isWkU(ds) || (!hasWk(id, absWk(ds[0]) - 1) && !hasWk(id, absWk(ds[0]) + 1));
   const unitOk = (id, ds) => wkFree(id, ds) && ds.every(d => !hard(id, d) && !works(id, d)) && (runAround(id, ds[0], ds[ds.length - 1]) <= MAXRUN);
   const unitWish = (id, ds) => ds.some(d => wish(id, d));
+  const mayB = (id, b) => { const pb = person(id)?.byt; return !pb || pb === +b; }; // kmenový jen na svůj byt
   const unitH = ds => ds.reduce((a, d) => a + sh(d), 0);
   const byLoadU = ds => (x, y2) => ((hours[x] + unitH(ds) > fond[x]) - (hours[y2] + unitH(ds) > fond[y2])) || (ratio(x) + rk(x) * .15) - (ratio(y2) + rk(y2) * .15);
   // kdo měl na bytě pátek (a sobotu) v minulém měsíci – víkend přes přelom měsíce
@@ -2030,7 +2035,6 @@ function planGen(y, m, over = {}, seed = 0) {
     const { ds, b, k } = h, partner = pairOf(b).find(x => x !== k), d0 = ds[0];
     const near = [...new Set([...strid, partner, h.pv])].filter(id => id && id !== k && unitOk(id, ds));
     let pick = near.filter(id => !unitWish(id, ds)).sort(byLoadU(ds))[0];
-    if (!pick) pick = S.staff.filter(p => p.byt && p.byt !== b && p.id !== k).map(p => p.id).filter(id => unitOk(id, ds) && !unitWish(id, ds)).sort(byLoadU(ds))[0];
     if (!pick) {
       const lastAt = id => Math.max(0, ...ds.map(d => volAt(y, m, id, d)));
       const W = [...near.filter(id => strid.includes(id)).sort((x, y2) => lastAt(y2) - lastAt(x)), ...near.filter(id => !strid.includes(id))];
@@ -2042,15 +2046,24 @@ function planGen(y, m, over = {}, seed = 0) {
     // víkend radši jedním člověkem, i kdyby měl dva víkendy po sobě (ukáže se ke kontrole)
     if (isWkU(ds)) {
       const loose = id => ds.every(d => !hard(id, d) && !works(id, d)) && (runAround(id, ds[0], ds[ds.length - 1]) <= MAXRUN);
-      const alt = [...strid, ...S.staff.filter(p => p.byt).map(p => p.id)].filter(id => loose(id) && !unitWish(id, ds)).sort(byLoadU(ds))[0];
+      const alt = [...strid, ...pairOf(b)].filter(id => loose(id) && !unitWish(id, ds)).sort(byLoadU(ds))[0];
       if (alt) { ds.forEach(d => place(alt, d, b)); continue; }
     }
+    // byt nesmí zůstat prázdný: nastoupí ten, kdo volno zadal poslední (dovolenou porušit až úplně nakonec)
+    const lastAtU = (id, xs) => Math.max(0, ...xs.map(d => volAt(y, m, id, d)));
+    const forceU = xs => { const C = [...new Set([...strid, ...pairOf(b)])].filter(id => xs.every(d => !works(id, d)) && runAround(id, xs[0], xs[xs.length - 1]) <= MAXRUN);
+      const noDov = C.filter(id => xs.every(d => t(id, d) !== 'dov')).sort((a2, b2) => lastAtU(b2, xs) - lastAtU(a2, xs));
+      return noDov[0] || C.sort((a2, b2) => lastAtU(b2, xs) - lastAtU(a2, xs))[0] || null; };
+    { const f = forceU(ds); if (f) { ds.forEach(d => place(f, d, b)); conflicts.push({ d: d0, b, id: f, msg: 'musí nastoupit – volno zadal(a) jako poslední' }); continue; } }
     // víkend nikdo nepokryje celý – obsadit po dnech
     if (ds.length > 1) conflicts.push({ d: d0, b, id: null, msg: 'víkend nejde obsadit jedním vychovatelem' });
     for (const d of ds) {
-      const one = [...strid, partner, ...S.staff.filter(p => p.byt && p.byt !== b).map(p => p.id)].filter(id => id && ok(id, d)).sort((x, y2) => wish(x, d) - wish(y2, d) || byLoad(d)(x, y2))[0]
+      const one = [...strid, partner].filter(id => id && ok(id, d)).sort((x, y2) => wish(x, d) - wish(y2, d) || byLoad(d)(x, y2))[0]
         || (k && ok(k, d) ? k : null);
-      if (one) place(one, d, b); else conflicts.push({ d, b, id: null, msg: 'nikdo volný – neobsazeno' });
+      if (one) { place(one, d, b); continue; }
+      const f = forceU([d]) || [...strid, ...pairOf(b)].filter(id => !works(id, d)).sort((a2, b2) => volAt(y, m, b2, d) - volAt(y, m, a2, d))[0];
+      if (f) { place(f, d, b); conflicts.push({ d, b, id: f, msg: 'musí nastoupit – volno zadal(a) jako poslední' }); }
+      else conflicts.push({ d, b, id: null, msg: 'nikdo volný – neobsazeno' });
     }
   }
   // vyrovnání: služby podle úvazku – střídači přebírají od kmenových celé bloky (Po–Út, St–Čt, Pá–Ne)
@@ -2074,7 +2087,7 @@ function planGen(y, m, over = {}, seed = 0) {
       const h = ds.reduce((a, d) => a + pv(d), 0), hh = ds.reduce((a, d) => a + sh(d), 0);
       ds.forEach(d => delete A[d][b]);
       for (const S2 of all) {
-        if (S2 === K || !unitOk(S2, ds) || unitWish(S2, ds)) continue;
+        if (S2 === K || !mayB(S2, b) || !unitOk(S2, ds) || unitWish(S2, ds)) continue;
         const gain = (wdev(K) ** 2 + wdev(S2) ** 2) - ((wdev(K) - 1) ** 2 + (wdev(S2) + 1) ** 2) + (strid.includes(S2) ? .2 : 0) + (seed ? rk(S2 + ds[0] + b) * .3 : 0) - Math.max(0, dev(S2) + h) / 400;
         if (gain > .5 && (!best || gain > best.gain)) best = { ds, b, K, S2, h, hh, gain };
       }
@@ -2092,7 +2105,7 @@ function planGen(y, m, over = {}, seed = 0) {
       const h = ds.reduce((a, d) => a + pv(d), 0), hh = ds.reduce((a, d) => a + sh(d), 0); if (dev(K) <= 0) continue;
       ds.forEach(d => delete A[d][b]);
       for (const S2 of all) {
-        if (S2 === K || !unitOk(S2, ds) || unitWish(S2, ds)) continue;
+        if (S2 === K || !mayB(S2, b) || !unitOk(S2, ds) || unitWish(S2, ds)) continue;
         const gain = (strid.includes(S2) ? 2 : 0) + (dev(K) ** 2 + dev(S2) ** 2) - ((dev(K) - h) ** 2 + (dev(S2) + h) ** 2) + (seed ? rk(S2 + ds[0] + b) * 60 : 0);
         if (gain > 1 && (!best || gain > best.gain)) best = { ds, b, K, S2, h, hh, gain };
       }
