@@ -353,6 +353,8 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
 .tk-row{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}.tk-row .btn{min-height:52px;font-weight:800;font-size:16px;border-radius:16px}
 .fondbtn{border:0;background:var(--card2);color:var(--muted);font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border-radius:10px}.fondbtn small{font-weight:600;opacity:.8}
 .evcard .grow b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.evcard.duty{background:linear-gradient(90deg,color-mix(in srgb,var(--green) 16%,var(--card)),var(--card) 70%);box-shadow:inset 4px 0 0 var(--green)}
+.dutyln{display:block;font-size:12.5px;font-weight:700;color:var(--green);margin-top:3px}
 </style>
 </head>
 <body>
@@ -376,8 +378,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.23';
+const VERSION = '2.24';
 const CHANGELOG = [
+  { v: '2.24', date: '2. 12. 2026', items: [
+    'Hledá se doprovod: akce ve dny tvé služby jsou zeleně zvýrazněné – „V tu dobu jsi ve službě“ / „Ten den máš službu“'
+  ]},
   { v: '2.23', date: '2. 12. 2026', items: [
     'Akce: nový blok „Hledá se doprovod“ – všechny nadcházející akce bez doprovodu, s možností Beru',
     'Správce: tlačítko „Upozornit všechny“ pošle vychovatelům souhrnné oznámení a push; import akcí upozorní sám'
@@ -690,12 +695,20 @@ function escortOf(ev) {
   const hit = on.find(it => { const t = parseTime(it.e.time); return !t || (hh >= t[0] && hh < t[1]); }) || on[0];
   return hit ? hit.p.name : '';
 }
-function evCard(ev, showDate) {
+// má přihlášený ten den službu? → text pro zvýraznění akce (návrh A)
+function evDuty(ev) {
+  if (!S.me) return '';
+  const [y, m, d] = ev.date.split('-').map(Number), e = getE(S.me, y, m - 1, d);
+  if (!isShift(e)) return '';
+  const t = parseTime(e.time), hh = +ev.time.slice(0, 2) + +ev.time.slice(3, 5) / 60, tt = esc(fmtTime(e.time) || 'služba');
+  return t && hh >= t[0] && hh < t[1] ? `V tu dobu jsi ve službě ${tt}` : `Ten den máš službu ${tt}`;
+}
+function evCard(ev, showDate, mark) {
   const T = EVT[ev.type] || EVT.jine, esc_ = escortOf(ev);
-  const [y, m, d] = ev.date.split('-').map(Number);
-  return `<button class="evcard" data-act="openEvent" data-ev="${ev.id}">
+  const [y, m, d] = ev.date.split('-').map(Number), duty = mark ? evDuty(ev) : '';
+  return `<button class="evcard${duty ? ' duty' : ''}" data-act="openEvent" data-ev="${ev.id}">
     <span class="evic" style="background:${T.c}">${evIcon(ev.type)}</span>
-    <span class="grow"><b>${T.l} · ${esc(ev.child)}</b><span class="sub">${showDate ? `${DOW[dowIdx(y, m - 1, d)]} ${d}. ${m}. · ` : ''}${ev.time} · ${evByt(ev)}${ev.place ? ' · ' + esc(ev.place) : ''}</span></span>
+    <span class="grow"><b>${T.l} · ${esc(ev.child)}</b><span class="sub">${showDate ? `${DOW[dowIdx(y, m - 1, d)]} ${d}. ${m}. · ` : ''}${ev.time} · ${evByt(ev)}${ev.place ? ' · ' + esc(ev.place) : ''}</span>${duty ? `<span class="dutyln">● ${duty}</span>` : ''}</span>
     <span class="evwith">${ev.status === 'open' ? '<span class="chip" style="background:color-mix(in srgb, var(--amber) 20%, transparent);color:var(--amber)">Hledá doprovod</span>' : esc_ ? `<small>doprovod</small>${esc(esc_)}` : '<small style="color:#FF9A9A">bez doprovodu</small>'}</span></button>`;
 }
 function evChips(list) { return list.map(ev => `<span class="evchip" style="--c:${(EVT[ev.type] || EVT.jine).c}">${evIcon(ev.type, 13)}${ev.time} ${(EVT[ev.type] || EVT.jine).l} · ${esc(ev.child)}</span>`).join(''); }
@@ -1029,7 +1042,7 @@ function renderSwaps() {
   return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Akce a výměny</h1></div>
     ${profBtn()}</header>
     ${N.length ? `<div class="label">Oznámení – výměny a akce</div><div class="stack" style="gap:8px">${N.map(notifItem).join('')}</div>` : ''}
-    ${HL.length ? `<div class="row" style="justify-content:space-between;align-items:center"><div class="label">Hledá se doprovod (${HL.length})</div>${isAdmin() ? '<button class="btn small" data-act="notifyOpen">📣 Upozornit všechny</button>' : ''}</div><div class="stack" style="gap:8px">${HL.map(ev => evCard(ev, true)).join('')}</div>` : ''}
+    ${HL.length ? `<div class="row" style="justify-content:space-between;align-items:center"><div class="label">Hledá se doprovod (${HL.length})</div>${isAdmin() ? '<button class="btn small" data-act="notifyOpen">📣 Upozornit všechny</button>' : ''}</div><div class="stack" style="gap:8px">${HL.map(ev => evCard(ev, true, true)).join('')}</div>` : ''}
     ${MA.length ? `<div class="label">Moje akce</div><div class="stack" style="gap:8px">${MA.map(ev => evCard(ev, true)).join('')}</div>` : ''}
     ${L.length ? '' : `<div class="card empty"><b>Zatím žádné výměny</b>Vyber svoji směnu, kolegu a napiš popis výměny. Po jeho souhlasu se směny v rozpisu prohodí samy.</div>`}
     ${sec('Čeká na tvůj souhlas', forMe)}${sec('Moje žádosti', mine)}${sec('Ostatní čekající', other)}${sec('Vyřízené', done)}`;
