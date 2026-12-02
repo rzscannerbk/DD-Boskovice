@@ -354,8 +354,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.11';
+const VERSION = '2.12';
 const CHANGELOG = [
+  { v: '2.12', date: '2. 12. 2026', items: [
+    'Tlačítka „+ Nová“ ve Výměnách a Chatu přesunuta do kruhového plus (Výměna směny, Zpráva v chatu); nahoře je místo nich profil'
+  ]},
   { v: '2.11', date: '2. 12. 2026', items: [
     'Oprava: správce v náhledu „Zobrazit jako“ už neoznačuje cizí oznámení (opakovaná hláška o oprávnění)'
   ]},
@@ -838,7 +841,7 @@ function renderSwaps() {
   const sec = (t, a) => a.length ? `<div class="label">${t}</div><div class="stack">${a.map(swapCard).join('')}</div>` : '';
   const N = myNotifs().slice(0, 30);
   return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Výměny</h1></div>
-    <button class="btn primary" data-act="newSwap">+ Nová</button></header>
+    ${profBtn()}</header>
     ${N.length ? `<div class="label">Oznámení – výměny a akce</div><div class="stack" style="gap:8px">${N.map(notifItem).join('')}</div>` : ''}
     ${L.length ? '' : `<div class="card empty"><b>Zatím žádné výměny</b>Vyber svoji směnu, kolegu a napiš popis výměny. Po jeho souhlasu se směny v rozpisu prohodí samy.</div>`}
     ${sec('Čeká na tvůj souhlas', forMe)}${sec('Moje žádosti', mine)}${sec('Ostatní čekající', other)}${sec('Vyřízené', done)}`;
@@ -2009,18 +2012,18 @@ function renderChat() {
   }
   chSyncDays();
   const days = Object.keys(CH.dayUnsubs).sort(), as = chAs();
-  if (as) return head('Chat') + `<div class="chas"><span>Náhled jako <b>${esc(chName(as))}</b> – jen ke čtení</span><button class="btn small" data-act="chAsOff" data-v="1">Jako správce</button></div>`
+  if (as) return head('Chat', profBtn()) + `<div class="chas"><span>Náhled jako <b>${esc(chName(as))}</b> – jen ke čtení</span><button class="btn small" data-act="chAsOff" data-v="1">Jako správce</button></div>`
     + `<div class="label">Služby</div>` + (days.length ? `<div class="stack" style="gap:8px">${days.map(chDayCard).join('')}</div>` : '<div class="card small muted">Tento vychovatel teď nemá žádnou službu.</div>')
     + `<div class="label">Společné</div>${chRow('vsichni', CH.all)}`
     + `<div class="label">Soukromé zprávy</div><div class="card small muted">Soukromé zprávy vychovatele zůstávají soukromé i v náhledu.</div>`
     + `<button class="btn" style="width:100%;margin-top:16px" data-act="chArch" data-v="1">Archiv služeb</button>`;
   const asBar = CLOUD.admin && S.me && CH.asOff ? `<div class="chas"><span>Pohled správce – všechny služby</span><button class="btn small" data-act="chAsOff" data-v="0">Jako ${esc(chName(S.me).split(' ')[0])}</button></div>` : '';
   const dms = Object.entries(CH.threads).filter(([, t]) => t.typ === 'dm').sort((a, b) => (b[1].last?.at || 0) - (a[1].last?.at || 0));
-  return head('Chat', `<button class="btn primary" data-act="chPick" data-v="1">+ Nová</button>`) + asBar
+  return head('Chat', profBtn()) + asBar
     + `<div class="label">Služby</div>` + (days.length ? `<div class="stack" style="gap:8px">${days.map(chDayCard).join('')}</div>` : '<div class="card small muted">Teď nemáš žádnou službu. Vlákno služby se objeví den předem.</div>')
     + `<div class="label">Společné</div>${chRow('vsichni', CH.all)}`
     + `<div class="label">Soukromé zprávy</div>`
-    + (dms.length ? `<div class="stack" style="gap:6px">${dms.map(([id, t]) => chRow(id, t)).join('')}</div>` : `<div class="card small muted">Zatím žádné. Napiš kolegovi přes „+ Nová“.</div>`)
+    + (dms.length ? `<div class="stack" style="gap:6px">${dms.map(([id, t]) => chRow(id, t)).join('')}</div>` : `<div class="card small muted">Zatím žádné. Napiš kolegovi přes kruhové plus dole → Zpráva v chatu.</div>`)
     + `<button class="btn" style="width:100%;margin-top:16px" data-act="chArch" data-v="1">Archiv služeb</button>`;
 }
 
@@ -2130,6 +2133,7 @@ function chAct(a, el) {
   switch (a) {
     case 'chOpen': chOpen(el.dataset.tid); break;
     case 'chArch': CH.view = el.dataset.v === '1' ? 'arch' : null; if (CH.view) chLoadArchive(); else render(); window.scrollTo(0, 0); break;
+    case 'chNew': closeSheet(); UI.tab = 'chat'; CH.view = null; CH.pick = true; render(); window.scrollTo(0, 0); break;
     case 'chPick': CH.pick = el.dataset.v === '1'; render(); window.scrollTo(0, 0); break;
     case 'chDm': { const id = el.dataset.id; CH.pick = false; chOpen(chDmId(CH.me, id), id); break; }
     case 'chBack': chClose(); break;
@@ -2209,6 +2213,7 @@ document.addEventListener('click', ev => {
       openSheet(`<h3>Co chceš přidat?</h3><div class="stack" style="margin-top:14px">
         <button class="fabopt" data-act="newEvent" data-date="${dk}"><span class="evic" style="background:var(--green)">${evIcon('jine', 20)}</span><span class="grow"><b>Akce</b><span class="sub">Zubař, doktor, logopedie, OSPOD, psycholog…</span></span></button>
         <button class="fabopt" data-act="newSwap"><span class="evic" style="background:var(--teal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg></span><span class="grow"><b>Výměna směny</b><span class="sub">Žádost kolegovi s popisem výměny</span></span></button>
+        ${CH.me && !chAs() ? `<button class="fabopt" data-act="chNew"><span class="evic" style="background:var(--violet)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span><span class="grow"><b>Zpráva v chatu</b><span class="sub">Soukromá zpráva kolegovi nebo správci</span></span></button>` : ''}
         ${isAdmin() ? `<button class="fabopt" data-act="import"><span class="evic" style="background:var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="grow"><b>Rozpis z Excelu</b><span class="sub">Jen správce</span></span></button>` : ''}
       </div>`);
       break;
