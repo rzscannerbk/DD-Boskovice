@@ -374,8 +374,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.17';
+const VERSION = '2.18';
 const CHANGELOG = [
+  { v: '2.18', date: '2. 12. 2026', items: [
+    'Oznámení ke smazaným akcím se už nezobrazují'
+  ]},
   { v: '2.17', date: '2. 12. 2026', items: [
     'Oprava: správci v náhledu „Zobrazit jako“ už mizí odznaky přečtených oznámení (přečtení se ukládá jen v jeho telefonu)'
   ]},
@@ -777,7 +780,7 @@ function takeEvent() {
 /* ---------- oznámení a odznaky ---------- */
 function notify(to, type, ref, text) { (S.notifs ??= []).push({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6), to, type, ref, text, created: Date.now(), read: false }); }
 function clearNotifs(ref) { /* žádosti o doprovod se skryjí samy, když akce už není otevřená */ }
-const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me && !(n.type === 'event' && n.text.startsWith('Hledá se') && ((S.events || []).find(e => e.id === n.ref)?.status !== 'open' || hiddenEv().includes(n.ref)))).sort((a, b) => b.created - a.created);
+const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me && !(n.type === 'event' && (!(S.events || []).some(e => e.id === n.ref) || (n.text.startsWith('Hledá se') && ((S.events || []).find(e => e.id === n.ref)?.status !== 'open' || hiddenEv().includes(n.ref)))))).sort((a, b) => b.created - a.created);
 // správce v náhledu „Zobrazit jako“: přečtení se ukládá jen v jeho telefonu (do cizích oznámení zapisovat nesmí)
 const ADM_READ = 'ddAdminRead';
 const admRead = () => { try { return JSON.parse(localStorage.getItem(ADM_READ) || '[]'); } catch (e) { return []; } };
