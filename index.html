@@ -365,8 +365,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.14';
+const VERSION = '2.15';
 const CHANGELOG = [
+  { v: '2.15', date: '2. 12. 2026', items: [
+    'Push notifikace na telefon: výměny, doprovod a zprávy z chatu – zapneš v Profilu → Oznámení a odznak na ikoně'
+  ]},
   { v: '2.14', date: '2. 12. 2026', items: [
     'Hledá se doprovod: nové okno jako lístek – údaje, kontrola tvé služby, Beru doprovod / Neberu (skryje oznámení)'
   ]},
@@ -800,11 +803,42 @@ function openNotif(id) {
   if (n.type === 'event') { if ((S.events || []).some(x => x.id === n.ref)) openEventForm(n.ref); else toast('Akce už neexistuje'); }
   else if (UI.tab !== 'swaps') { UI.tab = 'swaps'; render(); }
 }
-async function enableNotifications() {
-  if (!('Notification' in window)) { toast('Tento prohlížeč oznámení nepodporuje – nainstaluj aplikaci na plochu'); return; }
-  const r = await Notification.requestPermission();
-  toast(r === 'granted' ? 'Oznámení povolena' : 'Oznámení nepovolena'); updateAppBadge(); render();
+/* ---------- push notifikace (FCM): token zařízení → pushTokens/{token} = { staff, at, ua } ---------- */
+const VAPID = 'BDu9PG0MuUbkmdMHTpM82XkZFHfdUJc3tVV0mOt5J_PhrsvkZXl1FxzKPcssmaabQrq4LYfP5UFH_0-gMbOO5T8';
+async function pushRegister(quiet) {
+  try {
+    const me = chatMe(); if (!me || !VAPID || !FB.msg || Notification.permission !== 'granted') return false;
+    if (!(await FB.msg.isSupported())) { if (!quiet) toast('Na tomto zařízení push nejde – na iPhonu přidej aplikaci na plochu'); return false; }
+    const reg = await navigator.serviceWorker.ready;
+    const tok = await FB.msg.getToken(FB.msg.messaging, { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!tok) return false;
+    let last = ''; try { last = localStorage.getItem('ddPushTok') || ''; } catch (e) {}
+    if (last !== tok + '|' + me || !quiet) {
+      const { db, doc, writeBatch } = FB, b = writeBatch(db);
+      b.set(doc(db, 'pushTokens', tok), { staff: me, at: Date.now(), ua: navigator.userAgent.slice(0, 120) });
+      await b.commit();
+      try { localStorage.setItem('ddPushTok', tok + '|' + me); } catch (e) {}
+    }
+    return true;
+  } catch (e) { console.warn('push', e); if (!quiet) toast('Notifikace se nepodařilo zapnout'); return false; }
 }
+async function enableNotifications() {
+  if (!('Notification' in window)) { toast('Tento prohlížeč oznámení nepodporuje – na iPhonu přidej aplikaci na plochu'); return; }
+  const r = await Notification.requestPermission();
+  if (r !== 'granted') { toast('Oznámení nepovolena – zapneš je v Nastavení iPhonu → Oznámení'); render(); return; }
+  const ok = await pushRegister(false);
+  toast(ok ? 'Notifikace zapnuty na tomto zařízení' : 'Oznámení povolena'); updateAppBadge(); render();
+}
+// otevření z notifikace: ?tab=swaps nebo ?chat=<vlákno>
+function deepLink(u) {
+  let url; try { url = new URL(u || location.href, location.href); } catch (e) { return; }
+  const chat = url.searchParams.get('chat'), tab = url.searchParams.get('tab');
+  if (!chat && !tab) return;
+  history.replaceState(null, '', location.pathname);
+  if (chat) { UI.tab = 'chat'; CH.view = null; CH.pick = false; render(); const go = () => CH.me ? chOpen(chat) : setTimeout(go, 400); go(); }
+  else { UI.tab = tab; render(); }
+}
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'open') deepLink(e.data.url); });
 
 /* ---------- prosinec 2026 přepsaný z fotek (ověřit importem Excelu) ---------- */
 function seedDecember() {
@@ -1035,6 +1069,7 @@ function listenStaff() {
     if (!CLOUD.started) { startListeners(); listenAvatars(); }
     if (S.me !== prevMe) listenNotifs();
     startChat();
+    if (!CLOUD.pushTried) { CLOUD.pushTried = true; setTimeout(() => { pushRegister(true); deepLink(); }, 1500); }
     scheduleRender();
   }, err => { console.warn(err); CLOUD.state = 'pending'; render(); }));
 }
@@ -1573,7 +1608,7 @@ function renderMore() {
     ${({ A: profA, B: profB, C: profC })[v](me)}
     <div class="label">Nastavení</div>
     <div class="list">
-      <button class="li" data-act="enableNotif"><span class="grow">Oznámení a odznak na ikoně<div class="sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Povoleno' : 'Klepni pro povolení') : 'Funguje po instalaci na plochu'}</div></span><span class="muted">›</span></button>
+      <button class="li" data-act="enableNotif"><span class="grow">Oznámení a odznak na ikoně<div class="sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Zapnuto – klepni pro obnovení na tomto zařízení' : 'Klepni pro zapnutí notifikací') : 'Funguje po instalaci na plochu'}</div></span><span class="muted">›</span></button>
       ${isAdmin() ? `<button class="li" data-act="pickme_open"><span class="grow">Zobrazit jako<div class="sub">Pohled vybraného vychovatele (jen správce)</div></span><span class="muted">›</span></button>` : ''}
       <button class="li" data-act="authOut"><span class="grow">Odhlásit se<div class="sub">${esc(CLOUD.email)}${isAdmin() ? ' · správce' : ''}</div></span><span class="muted">›</span></button>
     </div>
@@ -2396,6 +2431,10 @@ if (!location.hostname.endsWith('github.io')) {
   try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
   catch (e) { db = initializeFirestore(app, {}); }
   window.FB = { auth, db, doc, collection, query, where, orderBy, limitToLast, increment, getDoc, onSnapshot, writeBatch, onAuthStateChanged, GoogleAuthProvider, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, reload };
+  try {
+    const m = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');
+    window.FB.msg = { messaging: m.getMessaging(app), getToken: m.getToken, isSupported: m.isSupported };
+  } catch (e) { console.warn('messaging', e); }
   window.cloudBoot();
 }
 </script>

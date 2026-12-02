@@ -53,6 +53,12 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
     }
 
+    // zařízení pro push notifikace – každý zapisuje jen své, čte je jen server (funkce)
+    match /pushTokens/{tok} {
+      allow create, update: if isUser() && request.resource.data.staff == (isAdmin() ? 'admin' : myStaff());
+      allow delete: if isUser() && resource.data.staff == (isAdmin() ? 'admin' : myStaff());
+    }
+
     // profilové fotky – vidí každý schválený, mění jen majitel nebo správce
     match /avatars/{id} {
       allow read: if isUser();

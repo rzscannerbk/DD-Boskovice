@@ -1,6 +1,6 @@
 // Služby DD Boskovice – service worker
 // vlastní soubory: nejdřív síť, při výpadku cache; knihovny Firebase: cache (mají verzi v adrese)
-const CACHE = 'smeny-dd-v2.14';
+const CACHE = 'smeny-dd-v2.15';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -23,4 +23,21 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
   );
+});
+
+// push notifikace z Firebase Cloud Messaging (data-zprávy: title, body, url, tag)
+self.addEventListener('push', e => {
+  let p = {}; try { p = e.data ? e.data.json() : {}; } catch (x) { p = { data: { body: e.data && e.data.text() } }; }
+  const d = p.data || p.notification || {};
+  e.waitUntil(self.registration.showNotification(d.title || 'Služby DD Boskovice', {
+    body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || './' }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) { if ('focus' in c) { c.postMessage({ type: 'open', url }); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

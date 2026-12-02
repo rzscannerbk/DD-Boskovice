@@ -1,0 +1,24 @@
+name: Nasazení funkcí (notifikace)
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**', '.github/workflows/deploy-functions.yml']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalace závislostí
+        run: cd functions && npm install --no-audit --no-fund
+      - name: Nasadit Cloud Functions
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx -y firebase-tools@13 deploy --only functions --project dd-boskovice-31bf7 --non-interactive --force
+          rm -f "$RUNNER_TEMP/sa.json"
