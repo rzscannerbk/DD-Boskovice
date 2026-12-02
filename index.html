@@ -355,6 +355,17 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
 .evcard .grow b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .evcard.duty{background:linear-gradient(90deg,color-mix(in srgb,var(--green) 16%,var(--card)),var(--card) 70%);box-shadow:inset 4px 0 0 var(--green)}
 .dutyln{display:block;font-size:12.5px;font-weight:700;color:var(--green);margin-top:3px}
+.teamwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -14px;padding:0 14px}
+table.team{border-collapse:separate;border-spacing:0;font-size:12px}
+.team th,.team td{padding:0;text-align:center;min-width:30px;height:34px;border-bottom:1px solid var(--line)}
+.team thead th{font-weight:700;color:var(--muted);height:38px;line-height:1.05}.team thead th small{display:block;font-size:9.5px;font-weight:600}
+.team th.tn{position:sticky;left:-14px;z-index:2;background:var(--bg);text-align:left;min-width:112px;max-width:112px;padding:0 6px 0 14px;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team th.tn small{display:block;font-size:10.5px;font-weight:700}
+.tdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.team td i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;font-style:normal;font-weight:800;font-size:11.5px;color:#1C1B20}
+.team td b{display:block;font-size:9.5px;line-height:1;margin-top:-1px}
+.team .td{background:color-mix(in srgb,var(--amber) 12%,transparent)}
+.team .tx{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -378,8 +389,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.24';
+const VERSION = '2.25';
 const CHANGELOG = [
+  { v: '2.25', date: '2. 12. 2026', items: [
+    'Správce: režim „Jen správce“ (v Zobrazit jako) – bez vychovatele, místo Mých směn rozpis celého týmu na měsíc'
+  ]},
   { v: '2.24', date: '2. 12. 2026', items: [
     'Hledá se doprovod: akce ve dny tvé služby jsou zeleně zvýrazněné – „V tu dobu jsi ve službě“ / „Ten den máš službu“'
   ]},
@@ -828,7 +842,7 @@ function saveEvent(del) {
   const v = i => sh.querySelector('#' + i).value.trim();
   const old = S.events.find(x => x.id === id);
   const w = v('evWith');
-  const ev = { ...(old || {}), id: id || 'ev' + Date.now(), type: sh.dataset.type, child: v('evChild'), date: v('evDate'), time: v('evTime') || '00:00', byt: +sh.dataset.byt, place: v('evPlace'), note: v('evNote'), by: old?.by || S.me };
+  const ev = { ...(old || {}), id: id || 'ev' + Date.now(), type: sh.dataset.type, child: v('evChild'), date: v('evDate'), time: v('evTime') || '00:00', byt: +sh.dataset.byt, place: v('evPlace'), note: v('evNote'), by: old?.by || S.me || 'admin' };
   if (!ev.child) { toast('Doplň jméno dítěte'); return; }
   let sent = 0;
   if (w === '__send') {
@@ -859,6 +873,7 @@ const isRead = n => n.read || (CLOUD.admin && S.me !== CLOUD.myStaff && admRead(
 const unreadCount = () => myNotifs().filter(n => !isRead(n)).length;
 function profBtn() {
   const p = S.me ? person(S.me) : null;
+  if (!p && CLOUD.adminOnly) return `<button class="iconbtn profbtn" data-act="tab" data-tab="more" aria-label="Profil správce"><span class="chav" style="background:var(--violet)">SP</span></button>`;
   return `<button class="iconbtn profbtn" data-act="tab" data-tab="more" aria-label="Můj profil">${p ? `<span class="chav" style="${avBg(p.id, bytCol(p.byt))}">${avInner(p.id, p.name)}</span>` : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/></svg>'}</button>`;
 }
 function bellBtn() {
@@ -1036,9 +1051,10 @@ function renderSwaps() {
   const sec = (t, a) => a.length ? `<div class="label">${t}</div><div class="stack">${a.map(swapCard).join('')}</div>` : '';
   const N = myNotifs().slice(0, 30);
   // moje akce: založené mnou nebo s mým doprovodem, od dneška dál
-  const MA = (S.events || []).filter(ev => (ev.by === S.me || ev.with === S.me) && ev.date >= todayKey()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const meId = S.me || (isAdmin() ? 'admin' : null);
+  const MA = (S.events || []).filter(ev => (ev.by === meId || (S.me && ev.with === S.me)) && ev.date >= todayKey()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   // všechny nadcházející akce, ke kterým ještě nikdo nevzal doprovod (vidí všichni)
-  const HL = openEvents().filter(ev => ev.by !== S.me && !hiddenEv().includes(ev.id));
+  const HL = openEvents().filter(ev => ev.by !== meId && !hiddenEv().includes(ev.id));
   return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Akce a výměny</h1></div>
     ${profBtn()}</header>
     ${N.length ? `<div class="label">Oznámení – výměny a akce</div><div class="stack" style="gap:8px">${N.map(notifItem).join('')}</div>` : ''}
@@ -1186,7 +1202,7 @@ function listenStaff() {
     if (!CLOUD.admin && !CLOUD.myStaff) { CLOUD.state = 'pending'; unsubAll(); render(); return; }
     const prevMe = S.me;
     if (CLOUD.myStaff) S.me = CLOUD.myStaff;
-    else { const v = localStorage.getItem(VIEW_KEY); S.me = S.staff.some(p => p.id === v) ? v : null; }
+    else { const v = localStorage.getItem(VIEW_KEY); S.me = S.staff.some(p => p.id === v) ? v : null; CLOUD.adminOnly = v === '__admin'; }
     CLOUD.state = 'ready';
     if (!CLOUD.started) { startListeners(); listenAvatars(); }
     if (S.me !== prevMe) listenNotifs();
@@ -1322,11 +1338,11 @@ function render() {
   document.body.classList.toggle('noauth', !authed);
   if (!authed) { app.innerHTML = renderAuth(); return; }
   if (isAdmin() && !S.staff.length) { app.innerHTML = renderSetup(); return; }
-  if (!S.me && UI.tab !== 'more' && UI.tab !== 'chat') { app.innerHTML = renderWelcome(); return; }
-  app.innerHTML = ({ home: renderHome, month: renderMonth, flats: renderFlats, swaps: renderSwaps, more: renderMore, chat: renderChat })[UI.tab]();
+  if (!S.me && !CLOUD.adminOnly && UI.tab !== 'more' && UI.tab !== 'chat') { app.innerHTML = renderWelcome(); return; }
+  app.innerHTML = ({ home: S.me ? renderHome : renderTeam, month: renderMonth, flats: renderFlats, swaps: renderSwaps, more: renderMore, chat: renderChat })[UI.tab]();
   if (UI.tab === 'swaps') markNotifsSoon();
   if (UI.tab === 'flats') mountStrip(false);
-  if (UI.tab === 'month') mountMonthSwipe();
+  if (UI.tab === 'month' || (UI.tab === 'home' && !S.me)) mountMonthSwipe();
   if (UI.tab === 'home' && UI.lastTab !== 'home') {
     const f = $('.srow.firstup'), top = $('.homeTop');
     if (f && top) { const sep = f.previousElementSibling?.classList.contains('label') ? f.previousElementSibling : f; window.scrollTo(0, sep.getBoundingClientRect().top + window.scrollY - top.getBoundingClientRect().height - 4); }
@@ -1334,9 +1350,36 @@ function render() {
   UI.lastTab = UI.tab;
 }
 
+/* režim „Jen správce“: rozpis celého týmu na měsíc (řádky lidé, sloupce dny) */
+function renderTeam() {
+  const y = UI.y, m = UI.m, n = dim(y, m), tk = todayKey();
+  const people = [...S.staff].sort((a, b) => (a.byt || 9) - (b.byt || 9) || a.name.localeCompare(b.name, 'cs'));
+  let head = '<th class="tn"></th>';
+  for (let d = 1; d <= n; d++) { const di = dowIdx(y, m, d), hol = isHoliday(y, m, d); head += `<th class="${dKey(y, m, d) === tk ? 'td' : ''}" style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}"><small>${DOW[di]}</small>${d}</th>`; }
+  const rows = people.map(p => {
+    let h = 0, cells = '';
+    for (let d = 1; d <= n; d++) {
+      const e = getE(p.id, y, m, d), k = kindOf(e), b = bytOf(p.id, y, m, d); h += num(e?.pvvc) + num(e?.ps) + num(e?.nahr);
+      cells += `<td class="${dKey(y, m, d) === tk ? 'td' : ''}" data-act="teamDay" data-id="${p.id}" data-d="${d}">${k && k !== 'X' ? `<i style="background:${KIND[k].c}">${k}</i>${b && b !== p.byt ? `<b style="color:${bytCol(b)}">${b}</b>` : ''}` : k === 'X' ? '<span class="tx">·</span>' : ''}</td>`;
+    }
+    const f = fondOf(p.id, y, m), diff = h - f;
+    return `<tr><th class="tn"><span class="tdot" style="background:${p.byt ? bytCol(p.byt) : 'var(--teal)'}"></span>${esc(p.name)}<small style="color:${diff < 0 ? 'var(--pink)' : diff > 0 ? 'var(--amber)' : 'var(--green)'}">${fmtH(h)}/${f}</small></th>${cells}</tr>`;
+  }).join('');
+  const open = openEvents().length;
+  return `<div class="mhead">
+      <button class="iconbtn" data-act="mprev" aria-label="Předchozí měsíc">‹</button>
+      <div class="c"><h1>${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</h1><span class="muted small">Rozpis týmu · správce</span></div>
+      <button class="iconbtn" data-act="mnext" aria-label="Další měsíc">›</button></div>
+    <div id="mBody">
+    ${open ? `<button class="card row" data-act="tab" data-tab="swaps" style="width:100%;border:0;text-align:left;margin-bottom:10px;gap:10px"><span style="font-size:20px">📣</span><span class="grow"><b>${open} akcí hledá doprovod</b><div class="muted small">Klepni pro seznam v záložce Akce</div></span><span class="muted">›</span></button>` : ''}
+    <div class="teamwrap"><table class="team"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>O odpolední</span><span><i style="background:var(--amber)"></i>V celodenní</span><span><i style="background:var(--violet)"></i>S související</span><span><i style="background:var(--pink)"></i>N náhrada</span><span><b style="color:var(--b3)">3</b>&nbsp;služba na jiném bytě</span></div>
+    <p class="muted small" style="margin:6px 2px 80px">Klepnutím na políčko otevřeš den a můžeš upravit směnu. Čísla u jména: hodiny / fond.</p></div>`;
+}
 function renderWelcome() {
   return `<header class="top"><div><div class="eyebrow">Správce · ${esc(CLOUD.email)}</div><h1>Zobrazit jako</h1></div></header>
   <div class="card"><p class="muted small" style="margin:0">Jako správce nejsi přiřazený k žádnému vychovateli. Vyber, čí pohled chceš vidět – změnit to jde v Profilu.</p></div>
+  <button class="li" data-act="pickadmin" style="margin:0 0 12px;border-radius:14px;background:color-mix(in srgb,var(--violet) 16%,var(--card))"><span class="avatar" style="width:36px;height:36px;font-size:13px;background:var(--violet)">SP</span><span class="grow"><b>Jen správce</b><div class="sub">Bez vychovatele – přehled celého týmu</div></span></button>
   ${peopleList('pickme')}`;
 }
 function renderSetup() {
@@ -1735,13 +1778,8 @@ function profC(p) { // Karta vychovatele: další služby + srovnání s minulý
       ${cmp('Služeb', 'shifts')}${cmp('Hodin', 'hours', ' h')}${cmp('Přímá PVVČ', 'pvvc', ' h')}${cmp('Související PS', 'ps', ' h')}${cmp('Náhrady', 'nahr', ' h')}${cmp('Víkendy', 'wknd')}${cmp('Svátky', 'hol')}${cmp('Doprovod na akce', 'escort')}</tbody></table></div>
     <div class="card row" style="justify-content:space-between;margin-top:10px"><span>Fond ${MONTHS[m]}</span><b>${fmtH(a.hours)} / ${a.fond} h · <span style="color:${a.over > 0 ? 'var(--amber)' : a.over < 0 ? 'var(--pink)' : 'var(--green)'}">${a.over > 0 ? 'přesčas ' + fmtH(a.over) : a.over < 0 ? 'chybí ' + fmtH(-a.over) : 'v pořádku'}</span></b></div>`;
 }
-function renderMore() {
-  const me = person(S.me), v = UI.profVar || 'A';
-  return `<header class="top"><div><div class="eyebrow">Můj profil</div></div></header>
-    ${profHead(me)}
-    <div class="seg" style="margin:4px 0 12px"><button class="${v === 'A' ? 'on' : ''}" data-act="profVar" data-v="A">A · Měsíc</button><button class="${v === 'B' ? 'on' : ''}" data-act="profVar" data-v="B">B · Rok</button><button class="${v === 'C' ? 'on' : ''}" data-act="profVar" data-v="C">C · Karta</button></div>
-    ${({ A: profA, B: profB, C: profC })[v](me)}
-    <div class="label">Nastavení</div>
+function renderMoreTail() {
+  return `<div class="label">Nastavení</div>
     <div class="list">
       <button class="li" data-act="enableNotif"><span class="grow">Oznámení a odznak na ikoně<div class="sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Zapnuto – klepni pro obnovení na tomto zařízení' : 'Klepni pro zapnutí notifikací') : 'Funguje po instalaci na plochu'}</div></span><span class="muted">›</span></button>
       ${isAdmin() ? `<button class="li" data-act="pickme_open"><span class="grow">Zobrazit jako<div class="sub">Pohled vybraného vychovatele (jen správce)</div></span><span class="muted">›</span></button>` : ''}
@@ -1759,6 +1797,17 @@ function renderMore() {
     <div class="label">Novinky</div>
     <details class="card cl"><summary>Verze ${VERSION} – co je nového</summary>${CHANGELOG.map(c => `<h4>Verze ${c.v} · ${c.date}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</details>
     <div class="ver">Služby DD Boskovice · verze ${VERSION}${TEST_DATE ? ' · TEST dnešek ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : ''}</div>`;
+}
+function renderMore() {
+  const me = person(S.me), v = UI.profVar || 'A';
+  if (!me) return `<header class="top"><div><div class="eyebrow">Můj profil</div></div></header>
+    <div class="profhead"><span class="avatar big" style="background:var(--violet)">SP</span><div><h1 style="margin:0">Správce</h1><div class="muted">${esc(CLOUD.email)}</div></div></div>
+    ` + renderMoreTail();
+  return `<header class="top"><div><div class="eyebrow">Můj profil</div></div></header>
+    ${profHead(me)}
+    <div class="seg" style="margin:4px 0 12px"><button class="${v === 'A' ? 'on' : ''}" data-act="profVar" data-v="A">A · Měsíc</button><button class="${v === 'B' ? 'on' : ''}" data-act="profVar" data-v="B">B · Rok</button><button class="${v === 'C' ? 'on' : ''}" data-act="profVar" data-v="C">C · Karta</button></div>
+    ${({ A: profA, B: profB, C: profC })[v](me)}
+    ` + renderMoreTail();
 }
 
 /* ---------- spodní panely ---------- */
@@ -1869,7 +1918,10 @@ function saveDay(del) {
   closeSheet(); render(); toast('Uloženo');
 }
 
-function openPicker(act, title) { openSheet(`<h3>${title}</h3>${peopleList(act)}`); }
+function openPicker(act, title) {
+  const adm = act === 'pickme' ? `<button class="li" data-act="pickadmin" style="margin-bottom:10px;border-radius:14px;background:color-mix(in srgb,var(--violet) 16%,var(--card))"><span class="avatar" style="width:36px;height:36px;font-size:13px;background:var(--violet)">SP</span><span class="grow"><b>Jen správce</b><div class="sub">Bez vychovatele – přehled celého týmu</div></span>${!S.me && CLOUD.adminOnly ? '<span style="color:var(--violet)">✓</span>' : ''}</button>` : '';
+  openSheet(`<h3>${title}</h3>${adm}${peopleList(act)}`);
+}
 
 function openPeople() {
   openSheet(`<h3>Lidé a byty</h3><p class="muted small" style="margin:4px 0 10px">E-mail = účet, kterým se vychovatel přihlásí (Google nebo e-mail). Střídá = bez stálého bytu. Fond je výchozí měsíční fond.</p>
@@ -2457,7 +2509,9 @@ document.addEventListener('click', ev => {
   if (a === 'closeScrim') { if (ev.target === el && !$('#sheetRoot .sheet')?.dataset.form) closeSheet(); return; }
   switch (a) {
     case 'tab': UI.tab = el.dataset.tab; render(); window.scrollTo(0, 0); break;
-    case 'pickme': if (isAdmin()) { CH.asOff = false; S.me = el.dataset.id; try { localStorage.setItem(VIEW_KEY, S.me); } catch (e) {} listenNotifs(); pushRegister(true); } closeSheet(); render(); break;
+    case 'teamDay': openDay(el.dataset.id, +el.dataset.d); break;
+    case 'pickadmin': if (isAdmin()) { CLOUD.adminOnly = true; CH.asOff = false; S.me = null; UI.view = null; try { localStorage.setItem(VIEW_KEY, '__admin'); } catch (e) {} listenNotifs(); pushRegister(true); UI.tab = 'home'; } closeSheet(); render(); break;
+    case 'pickme': if (isAdmin()) { CLOUD.adminOnly = false; CH.asOff = false; S.me = el.dataset.id; try { localStorage.setItem(VIEW_KEY, S.me); } catch (e) {} listenNotifs(); pushRegister(true); } closeSheet(); render(); break;
     case 'pickme_open': openPicker('pickme', 'Kdo jsem'); break;
     case 'pickview': openPicker('setview', 'Zobrazit rozpis'); break;
     case 'setview': UI.view = el.dataset.id; closeSheet(); render(); break;
@@ -2499,7 +2553,7 @@ document.addEventListener('click', ev => {
       const dk = UI.tab === 'flats' && UI.flatDay ? dKey(UI.y, UI.m, UI.flatDay) : todayKey();
       openSheet(`<h3>Co chceš přidat?</h3><div class="stack" style="margin-top:14px">
         <button class="fabopt" data-act="newEvent" data-date="${dk}"><span class="evic" style="background:var(--green)">${evIcon('jine', 20)}</span><span class="grow"><b>Akce</b><span class="sub">Zubař, doktor, logopedie, OSPOD, psycholog…</span></span></button>
-        <button class="fabopt" data-act="newSwap"><span class="evic" style="background:var(--teal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg></span><span class="grow"><b>Výměna směny</b><span class="sub">Žádost kolegovi s popisem výměny</span></span></button>
+        ${S.me ? `<button class="fabopt" data-act="newSwap"><span class="evic" style="background:var(--teal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg></span><span class="grow"><b>Výměna směny</b><span class="sub">Žádost kolegovi s popisem výměny</span></span></button>` : ''}
         ${CH.me && !chAs() ? `<button class="fabopt" data-act="chNew"><span class="evic" style="background:var(--violet)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span><span class="grow"><b>Zpráva v chatu</b><span class="sub">Soukromá zpráva kolegovi nebo správci</span></span></button>` : ''}
         ${isAdmin() ? `<button class="fabopt" data-act="importAkce"><span class="evic" style="background:#FF8A7A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span><span class="grow"><b>Akce z Lékařské péče</b><span class="sub">Jen správce · vyber soubor akce-lekarska-pece.json</span></span></button>` : ''}
         ${isAdmin() ? `<button class="fabopt" data-act="import"><span class="evic" style="background:var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="grow"><b>Rozpis z Excelu</b><span class="sub">Jen správce</span></span></button>` : ''}
