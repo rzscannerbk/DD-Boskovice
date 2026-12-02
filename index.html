@@ -330,6 +330,7 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
 .chday .chrl small{color:var(--muted);font-size:12px;flex:none}
 .chav.cal{background:var(--amber);border-radius:14px;flex-direction:column;line-height:1;font-size:18px;display:flex;align-items:center;justify-content:center}.chav.cal small{font-size:9px;letter-spacing:.06em;text-transform:uppercase}
 .chv-ro{text-align:center;color:var(--muted);font-size:13px;margin:6px 0}
+.chas{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--violet) 16%,transparent);color:var(--violet);border-radius:14px;padding:10px 12px;margin-bottom:6px;font-size:13.5px}.chas span{flex:1}.chas b{color:var(--text)}
 </style>
 </head>
 <body>
@@ -353,8 +354,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.09';
+const VERSION = '2.10';
 const CHANGELOG = [
+  { v: '2.10', date: '2. 12. 2026', items: [
+    'Správce: „Zobrazit jako“ platí i pro chat – náhled vláken vychovatele jen ke čtení, přepínač zpět na pohled správce'
+  ]},
   { v: '2.09', date: '2. 12. 2026', items: [
     'Nový chat: vlákno každé služby (den předem až den po, pak archiv), společné vlákno pro všechny a soukromé zprávy – odpovědi, reakce, úpravy, mazání, fotky a „přečteno“',
     'Zvoneček zrušen – oznámení o výměnách a akcích jsou v záložce Výměny',
@@ -1823,11 +1827,13 @@ function chDayState(tid) {
   return diff > 1 ? 'skryte' : diff === 1 ? 'zitra' : diff === 0 ? 'dnes' : diff === -1 ? 'vcera' : 'archiv';
 }
 const chDayTitle = (tid, short) => { const dt = chDayDate(tid); return `Služba · ${short ? DOW[(dt.getDay() + 6) % 7].toLowerCase() : DOW_LONG[(dt.getDay() + 6) % 7]} ${dt.getDate()}. ${dt.getMonth() + 1}.`; };
-const chMine = dt => CH.me === 'admin' || chServes(CH.me, dt);
+// náhled správce „Zobrazit jako“: chat ukazuje vlákna vybraného vychovatele, jen ke čtení, bez soukromých zpráv
+const chAs = () => CLOUD.admin && S.me && !CH.asOff ? S.me : null;
+const chMine = dt => chAs() ? chServes(chAs(), dt) : CH.me === 'admin' || chServes(CH.me, dt);
 function chSyncDays() {
   if (!CH.me) return;
   const want = [-1, 0, 1].map(o => new Date(now.getFullYear(), now.getMonth(), now.getDate() + o)).filter(chMine).map(chDayTid);
-  const key = want.join(','); if (key === CH.dayKey) return; CH.dayKey = key;
+  const key = want.join(',') + '|' + (chAs() || ''); if (key === CH.dayKey) return; CH.dayKey = key;
   const { db, doc, onSnapshot } = FB;
   Object.keys(CH.dayUnsubs).forEach(tid => { if (!want.includes(tid)) { CH.dayUnsubs[tid](); delete CH.dayUnsubs[tid]; delete CH.days[tid]; } });
   want.forEach(tid => {
@@ -1844,7 +1850,7 @@ async function chLoadArchive() {
   CH.archBusy = false; if (UI.tab === 'chat' && CH.view === 'arch') render();
 }
 const chPeerOf = tid => tid === 'vsichni' || chIsDay(tid) ? null : (chThread(tid)?.members || []).find(x => x !== CH.me) || CH.peer || CH.me;
-const chUnread = t => t ? Math.max(0, (t.count || 0) - ((t.seen || {})[CH.me] || 0)) : 0;
+const chUnread = t => t && !chAs() ? Math.max(0, (t.count || 0) - ((t.seen || {})[CH.me] || 0)) : 0;
 const chatBadge = () => !CH.me ? 0 : chUnread(CH.all) + Object.values(CH.threads).reduce((s, t) => s + chUnread(t), 0) + Object.values(CH.days).reduce((s, t) => s + chUnread(t), 0);
 const chHm = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function chDay(t) {
@@ -1896,6 +1902,7 @@ function chSubMsgs() {
   }, e => { console.warn('chat zprávy', e); });
 }
 function chMarkSeen() {
+  if (chAs()) return;
   const t = chThread(CH.tid); if (!t || document.visibilityState !== 'visible') return;
   const n = t.count || 0; if (((t.seen || {})[CH.me] || 0) >= n) return;
   const { db, doc, writeBatch } = FB, b = writeBatch(db);
@@ -1994,9 +2001,15 @@ function renderChat() {
       + (CH.archBusy ? '<div class="card small muted">Načítám…</div>' : L.length ? `<div class="stack" style="gap:8px">${L.map(chDayCard).join('')}</div>` : '<div class="card small muted">Archiv je zatím prázdný. Vlákno se sem přesune den po službě.</div>');
   }
   chSyncDays();
-  const days = Object.keys(CH.dayUnsubs).sort();
+  const days = Object.keys(CH.dayUnsubs).sort(), as = chAs();
+  if (as) return head('Chat') + `<div class="chas"><span>Náhled jako <b>${esc(chName(as))}</b> – jen ke čtení</span><button class="btn small" data-act="chAsOff" data-v="1">Jako správce</button></div>`
+    + `<div class="label">Služby</div>` + (days.length ? `<div class="stack" style="gap:8px">${days.map(chDayCard).join('')}</div>` : '<div class="card small muted">Tento vychovatel teď nemá žádnou službu.</div>')
+    + `<div class="label">Společné</div>${chRow('vsichni', CH.all)}`
+    + `<div class="label">Soukromé zprávy</div><div class="card small muted">Soukromé zprávy vychovatele zůstávají soukromé i v náhledu.</div>`
+    + `<button class="btn" style="width:100%;margin-top:16px" data-act="chArch" data-v="1">Archiv služeb</button>`;
+  const asBar = CLOUD.admin && S.me && CH.asOff ? `<div class="chas"><span>Pohled správce – všechny služby</span><button class="btn small" data-act="chAsOff" data-v="0">Jako ${esc(chName(S.me).split(' ')[0])}</button></div>` : '';
   const dms = Object.entries(CH.threads).filter(([, t]) => t.typ === 'dm').sort((a, b) => (b[1].last?.at || 0) - (a[1].last?.at || 0));
-  return head('Chat', `<button class="btn primary" data-act="chPick" data-v="1">+ Nová</button>`)
+  return head('Chat', `<button class="btn primary" data-act="chPick" data-v="1">+ Nová</button>`) + asBar
     + `<div class="label">Služby</div>` + (days.length ? `<div class="stack" style="gap:8px">${days.map(chDayCard).join('')}</div>` : '<div class="card small muted">Teď nemáš žádnou službu. Vlákno služby se objeví den předem.</div>')
     + `<div class="label">Společné</div>${chRow('vsichni', CH.all)}`
     + `<div class="label">Soukromé zprávy</div>`
@@ -2006,11 +2019,11 @@ function renderChat() {
 
 /* --- otevřené vlákno (celá obrazovka) --- */
 function chOpen(tid, peer) {
-  const ro = chIsDay(tid) && chDayState(tid) === 'archiv';
+  const ro = (chIsDay(tid) && chDayState(tid) === 'archiv') || !!chAs();
   CH.tid = tid; CH.peer = peer || null; CH.reply = CH.edit = CH.img = null; CH.msgs = []; CH.atBottom = true; CH.first = true; CH.pick = false;
   let v = $('#chatView'); if (!v) { v = document.createElement('div'); v.id = 'chatView'; document.body.appendChild(v); }
   v.innerHTML = `<div class="chv-h" id="chHead"></div><div class="chv-msgs" id="chMsgs"></div>
-    <div class="chv-in">${ro ? '<p class="chv-ro">Archiv služby – jen ke čtení</p>' : `<div id="chBar"></div><div class="chv-row">
+    <div class="chv-in">${ro ? `<p class="chv-ro">${chAs() ? 'Náhled jako ' + esc(chName(chAs())) + ' – jen ke čtení' : 'Archiv služby – jen ke čtení'}</p>` : `<div id="chBar"></div><div class="chv-row">
       <button class="chv-ib" data-act="chPhoto" aria-label="Poslat fotku">${CHI.cam}</button>
       <textarea id="chText" rows="1" maxlength="2000" placeholder="Zpráva"></textarea>
       <button class="chv-send" data-act="chSend" aria-label="Odeslat">${CHI.send}</button></div>`}</div>
@@ -2117,8 +2130,9 @@ function chAct(a, el) {
     case 'chPhoto': $('#chFile')?.click(); break;
     case 'chUnImg': CH.img = null; chBar(); break;
     case 'chCancel': if (CH.edit) $('#chText').value = ''; CH.reply = CH.edit = null; chBar(); break;
-    case 'chMenu': chMenu(mid); break;
-    case 'chRx': chReact(mid, el.dataset.k); if (el.dataset.close) closeSheet(); break;
+    case 'chMenu': if (!chAs()) chMenu(mid); break;
+    case 'chAsOff': CH.asOff = el.dataset.v === '1'; CH.dayKey = null; render(); break;
+    case 'chRx': if (chAs()) break; chReact(mid, el.dataset.k); if (el.dataset.close) closeSheet(); break;
     case 'chReply': if (m) { CH.reply = m; CH.edit = null; closeSheet(); chBar(); $('#chText').focus(); } break;
     case 'chCopy': if (m) { navigator.clipboard?.writeText(m.text).then(() => toast('Zkopírováno'), () => {}); closeSheet(); } break;
     case 'chEdit': if (m) { CH.edit = m; CH.reply = null; CH.img = null; closeSheet(); const ta = $('#chText'); ta.value = m.text; chGrow(ta); chBar(); ta.focus(); } break;
@@ -2145,7 +2159,7 @@ document.addEventListener('click', ev => {
   if (a === 'closeScrim') { if (ev.target === el) closeSheet(); return; }
   switch (a) {
     case 'tab': UI.tab = el.dataset.tab; render(); window.scrollTo(0, 0); break;
-    case 'pickme': if (isAdmin()) { S.me = el.dataset.id; try { localStorage.setItem(VIEW_KEY, S.me); } catch (e) {} listenNotifs(); } closeSheet(); render(); break;
+    case 'pickme': if (isAdmin()) { CH.asOff = false; S.me = el.dataset.id; try { localStorage.setItem(VIEW_KEY, S.me); } catch (e) {} listenNotifs(); } closeSheet(); render(); break;
     case 'pickme_open': openPicker('pickme', 'Kdo jsem'); break;
     case 'pickview': openPicker('setview', 'Zobrazit rozpis'); break;
     case 'setview': UI.view = el.dataset.id; closeSheet(); render(); break;
