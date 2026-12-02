@@ -332,6 +332,16 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
 .chv-ro{text-align:center;color:var(--muted);font-size:13px;margin:6px 0}
 .chas{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--violet) 16%,transparent);color:var(--violet);border-radius:14px;padding:10px 12px;margin-bottom:6px;font-size:13.5px}.chas span{flex:1}.chas b{color:var(--text)}
 .avbtn{position:relative;padding:0}.avcam{position:absolute;right:2px;bottom:2px;width:26px;height:26px;border-radius:13px;background:var(--card2);color:var(--text);display:grid;place-items:center;border:2px solid var(--bg)}
+.eb2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:4px 2px 10px}
+.tk{display:flex;background:var(--card);border-radius:20px;overflow:hidden}
+.tk-stub{width:112px;flex:none;color:#1C1B20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 8px;text-align:center}
+.tk-stub small{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}.tk-stub b{font-size:40px;line-height:1;font-weight:900}.tk-t{font-size:20px;font-weight:800;margin-top:6px}
+.tk-perf{border-left:2px dashed #1C1B2066;margin-left:-1px}
+.tk-main{flex:1;min-width:0;padding:16px}.tk-main h2{font-size:21px;font-weight:800;margin:0}.tk-main p{font-size:14px;color:var(--muted);margin:4px 0 0;line-height:1.5}
+.tk-note{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:10px;font-size:14px}.tk-note span{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:2px}
+.tk-who{font-size:13px;color:var(--muted);margin:12px 2px 16px;line-height:1.5}.tk-who .ok{color:var(--green)}.tk-who .warn{color:var(--amber);font-weight:700}
+.tk-big{width:100%;font-size:18px;font-weight:800;padding:16px;min-height:56px;border-radius:16px}
+.tk-link{display:block;width:100%;border:0;background:none;color:var(--muted);font-weight:700;font-size:15px;padding:14px;margin-top:2px}.tk-link.small{font-size:13px;padding:6px;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -355,8 +365,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.13';
+const VERSION = '2.14';
 const CHANGELOG = [
+  { v: '2.14', date: '2. 12. 2026', items: [
+    'Hledá se doprovod: nové okno jako lístek – údaje, kontrola tvé služby, Beru doprovod / Neberu (skryje oznámení)'
+  ]},
   { v: '2.13', date: '2. 12. 2026', items: [
     'Vlastní profilová fotka – klepnutím na avatar v Profilu; zobrazí se i v chatu a nahoře u profilu'
   ]},
@@ -636,8 +649,37 @@ function evCard(ev, showDate) {
 }
 function evChips(list) { return list.map(ev => `<span class="evchip" style="--c:${(EVT[ev.type] || EVT.jine).c}">${evIcon(ev.type, 13)}${ev.time} ${(EVT[ev.type] || EVT.jine).l} · ${esc(ev.child)}</span>`).join(''); }
 
+/* okno „Hledá se doprovod“ – lístek: jen údaje a volba Beru / Neberu */
+const HID_KEY = 'ddHiddenNotifs';
+const hiddenEv = () => { try { return JSON.parse(localStorage.getItem(HID_KEY) || '[]'); } catch (e) { return []; } };
+function openTakeSheet(ev) {
+  const T = EVT[ev.type] || EVT.jine, [y, m, d] = ev.date.split('-').map(Number);
+  const by = ev.by ? (ev.by === 'admin' ? 'Správce' : person(ev.by)?.name || '') : '';
+  // kontrola, jestli má člověk v tu dobu službu
+  const e = getE(S.me, y, m - 1, d), t = isShift(e) ? parseTime(e.time) : null, hh = +ev.time.slice(0, 2) + +ev.time.slice(3) / 60;
+  const fit = !isShift(e) ? '<span class="ok">v tu dobu máš volno</span>'
+    : t && hh >= t[0] && hh < t[1] ? `<span class="warn">v tu dobu jsi ve službě ${esc(fmtTime(e.time))}</span>`
+    : t ? `<span class="ok">ten den sloužíš ${esc(fmtTime(e.time))}, akce je mimo směnu</span>` : '<span class="warn">ten den máš službu</span>';
+  const cr = ev.created || (S.notifs || []).find(n => n.ref === ev.id)?.created, cd = cr ? new Date(cr) : null;
+  const made = cd ? ` · ${cd.getDate()}. ${cd.getMonth() + 1}. v ${cd.getHours()}:${String(cd.getMinutes()).padStart(2, '0')}` : '';
+  openSheet(`<div class="eb2">Hledá se doprovod</div>
+    <div class="tk"><div class="tk-stub" style="background:${T.c}"><small>${DOW_LONG[dowIdx(y, m - 1, d)]}</small><b>${d}</b><small>${MONTHS[m - 1]}</small><div class="tk-t">${esc(ev.time)}</div></div><div class="tk-perf"></div>
+      <div class="tk-main"><h2>${esc(T.l)} · ${esc(ev.child)}</h2><p>${bytHi('Byt ' + ev.byt)}${ev.place ? '<br>' + esc(ev.place) : ''}</p></div></div>
+    ${ev.note ? `<div class="tk-note"><span>Poznámka</span>${esc(ev.note)}</div>` : ''}
+    <div class="tk-who">${by ? 'Zadal(a) ' + esc(by) : ''}${made} · ${fit}</div>
+    <button class="btn primary tk-big" data-act="takeEvent">✓ Beru doprovod</button>
+    <button class="tk-link" data-act="skipEvent">Neberu – skrýt</button>
+    ${isAdmin() ? '<button class="tk-link small" data-act="editEventAdmin">Upravit akci (správce)</button>' : ''}`, sh => { sh.dataset.ev = ev.id; });
+}
+function skipEvent() {
+  const id = $('#sheetRoot .sheet')?.dataset.ev; if (!id) return;
+  const h = hiddenEv(); if (!h.includes(id)) h.push(id); try { localStorage.setItem(HID_KEY, JSON.stringify(h)); } catch (e) {}
+  if (ownNotifs()) { let ch = false; myNotifs().forEach(n => { if (n.ref === id && !n.read) { n.read = true; ch = true; } }); if (ch) save(); }
+  closeSheet(); render(); toast('Skryto – doprovod můžou vzít ostatní');
+}
 function openEventForm(id, pre = {}) {
   const found = (S.events || []).find(x => x.id === id);
+  if (found && found.status === 'open' && found.by !== S.me && !pre.edit) { openTakeSheet(found); return; }
   const ev = found || { id: '', type: pre.type || 'zubar', date: pre.date || dKey(now.getFullYear(), now.getMonth(), now.getDate()), time: pre.time || '15:00', child: '', byt: pre.byt || 1, place: '', note: '', with: '__send' };
   const canEdit = !found || found.by === S.me || isAdmin();
   const open = found && found.status === 'open';
@@ -698,7 +740,7 @@ function takeEvent() {
 /* ---------- oznámení a odznaky ---------- */
 function notify(to, type, ref, text) { (S.notifs ??= []).push({ id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6), to, type, ref, text, created: Date.now(), read: false }); }
 function clearNotifs(ref) { /* žádosti o doprovod se skryjí samy, když akce už není otevřená */ }
-const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me && !(n.type === 'event' && n.text.startsWith('Hledá se') && (S.events || []).find(e => e.id === n.ref)?.status !== 'open')).sort((a, b) => b.created - a.created);
+const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me && !(n.type === 'event' && n.text.startsWith('Hledá se') && ((S.events || []).find(e => e.id === n.ref)?.status !== 'open' || hiddenEv().includes(n.ref)))).sort((a, b) => b.created - a.created);
 const unreadCount = () => myNotifs().filter(n => !n.read).length;
 function profBtn() {
   const p = S.me ? person(S.me) : null;
@@ -2267,6 +2309,8 @@ document.addEventListener('click', ev => {
       break;
     }
     case 'takeEvent': takeEvent(); break;
+    case 'skipEvent': skipEvent(); break;
+    case 'editEventAdmin': { const id = $('#sheetRoot .sheet')?.dataset.ev; closeSheet(); openEventForm(id, { edit: true }); break; }
     case 'avMenu': avMenu(el.dataset.id); break;
     case 'avUp': avUpload(el.dataset.id); break;
     case 'avDel': closeSheet(); avWrite(el.dataset.id, ''); break;
