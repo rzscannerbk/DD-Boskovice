@@ -255,6 +255,32 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
 .cl ul{margin:0;padding-left:18px;color:var(--soft);font-size:13px;line-height:1.5}
 #updBar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);z-index:200;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 14px;border:0;border-radius:16px;background:var(--amber);color:#1C1B20;font:inherit;box-shadow:0 8px 28px rgba(0,0,0,.45);animation:sheetIn .25s ease}
 #updBar b{font-size:15px}#updBar span{font-size:12px;font-weight:600;opacity:.8}
+.dhero{border-radius:20px;padding:16px;background:linear-gradient(135deg,var(--hc),color-mix(in srgb,var(--hc) 82%,#000));color:#1C1B20}
+.dhero.plain{background:var(--card);color:var(--text)}
+.dh-eb{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;opacity:.7}
+.dh-time{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin-top:2px}
+.dh-row{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-weight:700;font-size:14px}
+.dh-axis{margin-top:12px;height:8px;border-radius:4px;background:#1C1B2033;position:relative}
+.dh-axis i{position:absolute;top:0;bottom:0;background:#1C1B20;border-radius:4px}
+.dh-ax{display:flex;justify-content:space-between;font-size:10px;font-weight:700;opacity:.6;margin-top:4px}
+.dtiles{display:flex;gap:8px;margin-top:10px}
+.dtiles div{flex:1;background:var(--card);border-radius:12px;padding:8px 10px}
+.dtiles b{display:block;font-size:20px}.dtiles span{font-size:11px;color:var(--muted);font-weight:600}
+.dtl{position:relative;margin:18px 0 4px 4px;padding-left:26px}
+.dtl:before{content:"";position:absolute;left:7px;top:8px;bottom:14px;width:3px;border-radius:2px;background:linear-gradient(var(--hc),color-mix(in srgb,var(--hc) 35%,transparent))}
+.tl-it{position:relative;margin-bottom:12px}
+.tl-it:before{content:"";position:absolute;left:-25px;top:3px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--hc)}
+.tl-it.done:before{background:var(--hc)}
+.tl-tm{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.tl-big{font-size:20px;font-weight:800}
+.tl-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tl-pill{background:var(--card);border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700}
+.tl-pill.sw{color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,transparent)}
+.tl-note{font-size:13px;color:var(--muted);margin-top:3px}
+.tl-dim{opacity:.72}
+.ddock{display:grid;gap:8px;margin-top:8px}
+.ddock .btn{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:700;padding:10px 6px;border-radius:16px}
+.ddock .btn span{font-size:20px;line-height:1}
 </style>
 </head>
 <body>
@@ -278,8 +304,11 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.07';
+const VERSION = '2.08';
 const CHANGELOG = [
+  { v: '2.08', date: '2. 12. 2026', items: [
+    'Nový detail dne: hlavička v barvě bytu s časovou lištou a průběh dne s akcemi v jejich čase'
+  ]},
   { v: '2.07', date: '1. 12. 2026', items: [
     'Aplikace sama hlídá novou verzi a nabídne aktualizaci jedním klepnutím'
   ]},
@@ -1404,23 +1433,39 @@ const closeSheet = () => { $('#sheetRoot').innerHTML = ''; };
 
 function openDay(pid, d) {
   const p = person(pid), y = UI.y, m = UI.m, e = getE(pid, y, m, d), k = kindOf(e);
-  const bb = bytOf(pid, y, m, d) || (!e && p.byt) || 0, evs = bb ? eventsOn(y, m, d, bb) : [];
-  const other = eventsOn(y, m, d).filter(ev => ev.byt !== bb);
-  const dk = dKey(y, m, d), future = dk >= todayKey();
-  const shift = e && k ? `<div class="card daycard" style="border-left:4px solid ${KIND[k].c}">
-      <div class="big2">${esc(shiftTitle(e)) || '—'}</div><div class="muted small">${bytHi(esc(shiftSub(e, p)))}</div>${(x => x ? `<div class="swnote2">⇄ Převzato výměnou – původně ${esc(x.from)}${x.sw.note ? `<br><span class="muted">„${esc(x.sw.note)}“</span>` : ''}</div>` : '')(swapOf(pid, y, m, d))}
-      ${hoursOf(e) ? `<div class="g3" style="margin-top:10px"><div><div class="k">PVVČ</div><div class="v2">${fmtH(num(e.pvvc))} h</div></div><div><div class="k">PS</div><div class="v2">${fmtH(num(e.ps))} h</div></div><div><div class="k">Náhrada</div><div class="v2">${fmtH(num(e.nahr))} h</div></div></div>` : ''}</div>`
-    : `<div class="card daycard"><div class="big2">Volno</div></div>`;
+  const bb = bytOf(pid, y, m, d) || (!e && p.byt) || 0;
+  const dk = dKey(y, m, d), tk = todayKey(), future = dk >= tk;
+  const nowH = now.getHours() + now.getMinutes() / 60;
+  const passed = h => dk < tk || (dk === tk && h <= nowH);
+  const tm = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
+  const t = e ? parseTime(e.time) : null, sw = swapOf(pid, y, m, d);
+  // hlavička v barvě bytu
+  const col = bb && e && k ? bytCol(bb) : '';
+  const AX0 = 6, AX1 = 22, pc = h => Math.max(0, Math.min(100, (h - AX0) / (AX1 - AX0) * 100));
+  const hero = `<div class="dhero${col ? '' : ' plain'}" style="${col ? '--hc:' + col : ''}">
+    <div class="dh-eb">${DOW_LONG[dowIdx(y, m, d)]} ${d}. ${MONTHS_GEN[m]}${isHoliday(y, m, d) ? ' · svátek' : ''}${bb ? ' · Byt ' + bb : ''}</div>
+    <div class="dh-time">${e && k ? esc(shiftTitle(e)) || '—' : 'Volno'}</div>
+    <div class="dh-row"><span>${esc(p.name)}${k ? ' · ' + KIND[k].label : ''}</span><span>${hoursOf(e) ? fmtH(hoursOf(e)) + ' h' : ''}</span></div>
+    ${t ? `<div class="dh-axis"><i style="left:${pc(t[0])}%;right:${100 - pc(t[1])}%"></i></div><div class="dh-ax"><span>6</span><span>10</span><span>14</span><span>18</span><span>22</span></div>` : ''}
+  </div>`;
+  const tiles = hoursOf(e) ? `<div class="dtiles"><div><b>${fmtH(num(e.pvvc))} h</b><span>PVVČ</span></div><div><b>${fmtH(num(e.ps))} h</b><span>PS</span></div><div><b>${fmtH(num(e.nahr))} h</b><span>Náhrada</span></div></div>` : '';
+  // osa dne: nástup, akce v jejich čase, konec
+  const evH = ev => { const x = String(ev.time || '').match(/(\d{1,2})[.:](\d{2})/); return x ? +x[1] + +x[2] / 60 : 0; };
+  const items = eventsOn(y, m, d).map(ev => ({ h: evH(ev), html: `<div class="tl-tm">${esc(ev.time)} · ${ev.byt === bb ? 'akce' : 'jiný byt'}</div><div class="${ev.byt === bb ? '' : 'tl-dim'}">${evCard(ev)}</div>` }));
+  if (t) {
+    items.push({ h: t[0], o: -1, html: `<div class="tl-tm">${tm(t[0])} · nástup</div><div class="tl-big">Začátek služby</div>${sw ? `<div class="tl-pills"><span class="tl-pill sw">⇄ výměna · původně ${esc(sw.from)}</span></div>${sw.sw.note ? `<div class="tl-note">„${esc(sw.sw.note)}“</div>` : ''}` : ''}` });
+    items.push({ h: t[1], o: 1, html: `<div class="tl-tm">${tm(t[1])} · konec</div><div class="tl-big">Konec služby</div>` });
+  }
+  items.sort((a, b) => a.h - b.h || (a.o || 0) - (b.o || 0));
+  const tl = items.length ? `<div class="dtl" style="--hc:${col || 'var(--amber)'}">${items.map(x => `<div class="tl-it${passed(x.h) ? ' done' : ''}">${x.html}</div>`).join('')}</div>`
+    : '<div class="card small muted" style="margin-top:12px">Na tento den nejsou žádné akce.</div>';
   const canSwap = pid === S.me && isShift(e) && future;
-  openSheet(`<div class="eyebrow">${esc(p.name)} · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídá'}</div>
-    <h3>${DOW_LONG[dowIdx(y, m, d)]} ${d}. ${MONTHS_GEN[m]} ${y}${isHoliday(y, m, d) ? ' · svátek' : ''}</h3>
-    <div style="margin-top:12px">${shift}</div>
-    ${canSwap ? `<button class="btn" style="width:100%;margin-top:8px" data-act="newSwap" data-date="${dk}">⇄ Navrhnout výměnu této směny</button>` : ''}
-    <div class="row" style="justify-content:space-between;margin:16px 2px 8px"><h2>Akce${bb ? ' · ' + bytHi('Byt ' + bb) : ''}</h2></div>
-    <div class="stack" style="gap:8px">${(bb ? evs : other).map(ev => evCard(ev)).join('') || '<div class="card small muted">Na tento den nejsou žádné akce.</div>'}</div>
-    ${bb && other.length ? `<h2 style="margin:16px 2px 8px">Ostatní byty</h2><div class="stack" style="gap:8px">${other.map(ev => evCard(ev)).join('')}</div>` : ''}
-    <button class="btn primary" style="width:100%;margin-top:10px" data-act="newEvent" data-date="${dk}" data-byt="${bb || 1}">+ Přidat akci</button>
-    ${isAdmin() ? `<button class="btn" style="width:100%;margin-top:8px" data-act="editShift" data-id="${pid}" data-d="${d}">Upravit směnu (správce)</button>` : ''}`);
+  const dock = [
+    canSwap ? `<button class="btn" data-act="newSwap" data-date="${dk}"><span>⇄</span>Výměna</button>` : '',
+    `<button class="btn primary" data-act="newEvent" data-date="${dk}" data-byt="${bb || 1}"><span>＋</span>Akce</button>`,
+    isAdmin() ? `<button class="btn" data-act="editShift" data-id="${pid}" data-d="${d}"><span>✎</span>Upravit</button>` : ''
+  ].filter(Boolean);
+  openSheet(`${hero}${tiles}${tl}<div class="ddock" style="grid-template-columns:repeat(${dock.length},1fr)">${dock.join('')}</div>`);
 }
 function openEdit(pid, d) {
   const p = person(pid), y = UI.y, m = UI.m, e = getE(pid, y, m, d) || {};
