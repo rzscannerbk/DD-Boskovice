@@ -406,8 +406,11 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.30';
+const VERSION = '2.31';
 const CHANGELOG = [
+  { v: '2.31', date: '2. 12. 2026', items: [
+    'Přegenerovat vytvoří pokaždé novou variantu návrhu (jiné rozdělení bloků mezi střídače) a potvrdí to'
+  ]},
   { v: '2.30', date: '2. 12. 2026', items: [
     'Návrh rozpisu rozdělí služby všem podle úvazku – střídači přebírají od kmenových celé bloky (Po–Út, St–Čt, Pá–Ne)',
     'Zbytek fondu: nejvýš 2 dny PS, pak dovolená rovnoměrně po měsíci a stejně pro všechny (víc jen tomu, kdo si ji zadal)',
@@ -1904,7 +1907,9 @@ function rhythmWho(b, y, m, d) {
 }
 
 /* generátor: over = ruční zásahy { d: { b: id } } */
-function planGen(y, m, over = {}) {
+function planGen(y, m, over = {}, seed = 0) {
+  // varianta: náhodné pořadí mezi stejně vytíženými (seed 0 = výchozí návrh)
+  const rk = id => { if (!seed) return 0; let h = seed * 2654435761 >>> 0; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 2246822519) >>> 0; return (h % 1000) / 1000; };
   const n = dim(y, m), free = d => dowIdx(y, m, d) >= 5 || isHoliday(y, m, d);
   const strid = S.staff.filter(p => !p.byt).map(p => p.id), all = S.staff.map(p => p.id);
   const fdDay = id => 8 * ((person(id)?.fond || 160) / 160);
@@ -1919,7 +1924,7 @@ function planGen(y, m, over = {}) {
   const place = (id, d, b) => { A[d][b] = id; hours[id] += sh(d); };
   const ok = (id, d) => !hard(id, d) && !works(id, d) && streak(id, d) < 4;
   const ratio = id => hours[id] / (fond[id] || 1), overF = (id, d) => hours[id] + sh(d) > fond[id] ? 1 : 0;
-  const byLoad = d => (x, y2) => overF(x, d) - overF(y2, d) || ratio(x) - ratio(y2);
+  const byLoad = d => (x, y2) => overF(x, d) - overF(y2, d) || (ratio(x) + rk(x) * .15) - (ratio(y2) + rk(y2) * .15);
   // dovolená ve všední den = náhrada
   all.forEach(id => { for (let d = 1; d <= n; d++) if (t(id, d) === 'dov' && !free(d)) hours[id] += fdDay(id); });
   // ruční zásahy
@@ -1934,7 +1939,7 @@ function planGen(y, m, over = {}) {
   const unitOk = (id, ds) => ds.every(d => !hard(id, d) && !works(id, d)) && (() => { let k = ds.length; for (let x = ds[0] - 1; works(id, x); x--) k++; for (let x = ds[ds.length - 1] + 1; works(id, x); x++) k++; return k <= 4; })();
   const unitWish = (id, ds) => ds.some(d => wish(id, d));
   const unitH = ds => ds.reduce((a, d) => a + sh(d), 0);
-  const byLoadU = ds => (x, y2) => ((hours[x] + unitH(ds) > fond[x]) - (hours[y2] + unitH(ds) > fond[y2])) || ratio(x) - ratio(y2);
+  const byLoadU = ds => (x, y2) => ((hours[x] + unitH(ds) > fond[x]) - (hours[y2] + unitH(ds) > fond[y2])) || (ratio(x) + rk(x) * .15) - (ratio(y2) + rk(y2) * .15);
   // kdo měl na bytě pátek (a sobotu) v minulém měsíci – víkend přes přelom měsíce
   const prevWho = (b, ds) => { if (ds[0] !== 1 || dowIdx(y, m, 1) === 4) return null; const pm = m ? m - 1 : 11, py = m ? y : y - 1, pd = dim(py, pm); const id = S.staff.find(p => bytOf(p.id, py, pm, pd) === b)?.id; return id || null; };
   const holes = [];
@@ -1983,7 +1988,7 @@ function planGen(y, m, over = {}) {
       ds.forEach(d => delete A[d][b]);
       for (const S2 of strid) {
         if (!unitOk(S2, ds) || unitWish(S2, ds)) continue;
-        const gain = (dev(K) ** 2 + dev(S2) ** 2) - ((dev(K) - h) ** 2 + (dev(S2) + h) ** 2);
+        const gain = (dev(K) ** 2 + dev(S2) ** 2) - ((dev(K) - h) ** 2 + (dev(S2) + h) ** 2) + (seed ? rk(S2 + ds[0] + b) * 60 : 0);
         if (gain > 1 && (!best || gain > best.gain)) best = { ds, b, K, S2, h, gain };
       }
       ds.forEach(d => A[d][b] = K);
@@ -2086,13 +2091,14 @@ function volBanner() {
 
 /* ---- správce: návrh rozpisu ---- */
 const planLoad = () => { try { return JSON.parse(localStorage.getItem(PLAN_KEY) || 'null'); } catch (e) { return null; } };
-const planStore = () => { try { const P = UI.plan; localStorage.setItem(PLAN_KEY, JSON.stringify({ y: P.y, m: P.m, over: P.over, made: !!P.res })); } catch (e) {} };
+const planStore = () => { try { const P = UI.plan; localStorage.setItem(PLAN_KEY, JSON.stringify({ y: P.y, m: P.m, over: P.over, seed: P.seed || 0, made: !!P.res })); } catch (e) {} };
 function openPlan(y, m) {
   if (!isAdmin()) return;
   const sv = planLoad();
   if (y == null) { if (sv) ({ y, m } = sv); else ({ y, m } = volTarget()); }
-  UI.plan = { y, m, over: sv && sv.y === y && sv.m === m ? sv.over || {} : {}, res: null, sel: null, pub: false };
-  if (sv && sv.y === y && sv.m === m && sv.made) UI.plan.res = planGen(y, m, UI.plan.over);
+  const same = sv && sv.y === y && sv.m === m;
+  UI.plan = { y, m, over: same ? sv.over || {} : {}, seed: same ? sv.seed || 0 : 0, res: null, sel: null, pub: false };
+  if (sv && sv.y === y && sv.m === m && sv.made) UI.plan.res = planGen(y, m, UI.plan.over, UI.plan.seed || 0);
   openSheet(`<div id="planBox">${planHTML()}</div>`, () => { const sh = $('#sheetRoot .sheet'); if (sh) { sh.dataset.form = '1'; sh.classList.add('tall'); } });
 }
 const planRe = () => { const b = $('#planBox'); if (b) b.innerHTML = planHTML(); planStore(); };
@@ -2146,7 +2152,7 @@ function planPick(id) {
   // v pátek–neděli platí výběr pro celý víkend
   const days = [d]; if (dowIdx(P.y, P.m, d) >= 4 && P.wkAll !== false) { for (let x = d - 1; x >= 1 && dowIdx(P.y, P.m, x) >= 4 && dowIdx(P.y, P.m, x) < dowIdx(P.y, P.m, x + 1); x--) days.push(x); for (let x = d + 1; x <= n && dowIdx(P.y, P.m, x) >= 4 && dowIdx(P.y, P.m, x) > dowIdx(P.y, P.m, x - 1); x++) days.push(x); }
   for (const dd of days) { (P.over[dd] ??= {})[b] = id; for (const bb in P.over[dd]) if (+bb !== b && P.over[dd][bb] === id) delete P.over[dd][bb]; }
-  P.sel = null; P.res = planGen(P.y, P.m, P.over); P.pub = false; planRe();
+  P.sel = null; P.res = planGen(P.y, P.m, P.over, P.seed || 0); P.pub = false; planRe();
 }
 function planPublish() {
   const P = UI.plan, R = P.res; if (!R) return; const ym = ymKey(P.y, P.m);
@@ -2161,7 +2167,7 @@ function planFlip(b) {
   for (const x of [1, 2, 3, 4, 5]) if (!phase[x]) phase[x] = phaseOf(x);
   phase[b] = cur === a ? c : a; VOL.plan = { ...(VOL.plan || {}), phase };
   const { db, doc, writeBatch } = FB, bt = writeBatch(db); bt.set(doc(db, 'meta', 'plan'), { phase }); bt.commit().catch(() => toast('Uložení rytmu se nepovedlo'));
-  const P = UI.plan; if (P.res) P.res = planGen(P.y, P.m, P.over); planRe();
+  const P = UI.plan; if (P.res) P.res = planGen(P.y, P.m, P.over, P.seed || 0); planRe();
 }
 function planRemind() {
   const P = UI.plan; const miss = S.staff.filter(p => !volDoc(P.y, P.m, p.id));
@@ -3061,7 +3067,7 @@ document.addEventListener('click', ev => {
     case 'volSave': volSave(); break;
     case 'planOpen': closeSheet(); openPlan(); break;
     case 'planMonth': { const P = UI.plan; let m = P.m + +el.dataset.dir, y = P.y; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } closeSheet(); try { localStorage.removeItem(PLAN_KEY); } catch (e) {} openPlan(y, m); break; }
-    case 'planGen': { const P = UI.plan; if (el.dataset.reset) P.over = {}; P.sel = null; P.pub = false; P.res = planGen(P.y, P.m, P.over); planRe(); break; }
+    case 'planGen': { const P = UI.plan; const again = !!el.dataset.reset; if (again) { P.over = {}; P.seed = (P.seed || 0) + 1; } P.sel = null; P.pub = false; P.res = planGen(P.y, P.m, P.over, P.seed || 0); planRe(); if (again) { $('#sheetRoot .sheet')?.scrollTo({ top: 0, behavior: 'smooth' }); toast(`Nová varianta návrhu č. ${P.seed + 1}`); } break; }
     case 'planCell': { const P = UI.plan; if (!P.res) break; const d = +el.dataset.d, b = +el.dataset.b; P.sel = P.sel?.d === d && P.sel?.b === b ? null : { d, b }; planRe(); setTimeout(() => $('.ppick')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30); break; }
     case 'planPick': planPick(el.dataset.id); break;
     case 'planWk': UI.plan.wkAll = el.dataset.v === '1'; planRe(); break;
