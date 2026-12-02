@@ -53,6 +53,12 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
     }
 
+    // profilové fotky – vidí každý schválený, mění jen majitel nebo správce
+    match /avatars/{id} {
+      allow read: if isUser();
+      allow write: if isAdmin() || (isUser() && id == myStaff());
+    }
+
     // chat – společné vlákno „vsichni“, soukromé zprávy dm_<id>_<id> a vlákna služeb d_RRRR-MM-DD
     // (vlákno služby vidí jen ti, kdo ten den podle rozpisu slouží, a správce); správce vystupuje jako 'admin'
     function chatMe() { return isAdmin() ? 'admin' : myStaff(); }

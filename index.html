@@ -331,6 +331,7 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
 .chav.cal{background:var(--amber);border-radius:14px;flex-direction:column;line-height:1;font-size:18px;display:flex;align-items:center;justify-content:center}.chav.cal small{font-size:9px;letter-spacing:.06em;text-transform:uppercase}
 .chv-ro{text-align:center;color:var(--muted);font-size:13px;margin:6px 0}
 .chas{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--violet) 16%,transparent);color:var(--violet);border-radius:14px;padding:10px 12px;margin-bottom:6px;font-size:13.5px}.chas span{flex:1}.chas b{color:var(--text)}
+.avbtn{position:relative;padding:0}.avcam{position:absolute;right:2px;bottom:2px;width:26px;height:26px;border-radius:13px;background:var(--card2);color:var(--text);display:grid;place-items:center;border:2px solid var(--bg)}
 </style>
 </head>
 <body>
@@ -354,8 +355,11 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.12';
+const VERSION = '2.13';
 const CHANGELOG = [
+  { v: '2.13', date: '2. 12. 2026', items: [
+    'Vlastní profilová fotka – klepnutím na avatar v Profilu; zobrazí se i v chatu a nahoře u profilu'
+  ]},
   { v: '2.12', date: '2. 12. 2026', items: [
     'Tlačítka „+ Nová“ ve Výměnách a Chatu přesunuta do kruhového plus (Výměna směny, Zpráva v chatu); nahoře je místo nich profil'
   ]},
@@ -698,7 +702,7 @@ const myNotifs = () => (S.notifs || []).filter(n => n.to === S.me && !(n.type ==
 const unreadCount = () => myNotifs().filter(n => !n.read).length;
 function profBtn() {
   const p = S.me ? person(S.me) : null;
-  return `<button class="iconbtn profbtn" data-act="tab" data-tab="more" aria-label="Můj profil">${p ? `<span class="chav" style="background:${bytCol(p.byt)}">${esc(initials(p.name))}</span>` : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/></svg>'}</button>`;
+  return `<button class="iconbtn profbtn" data-act="tab" data-tab="more" aria-label="Můj profil">${p ? `<span class="chav" style="${avBg(p.id, bytCol(p.byt))}">${avInner(p.id, p.name)}</span>` : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/></svg>'}</button>`;
 }
 function bellBtn() {
   const c = unreadCount();
@@ -913,7 +917,7 @@ const QR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" shap
 const APP_URL = 'https://dd-boskovice-31bf7.web.app';
 const VIEW_KEY = 'smenyDD.viewAs';
 const CLOUD = { state: 'loading', user: null, email: '', admin: false, myStaff: null, lastSynced: {}, unsubs: [], notifUnsub: null, started: false, err: '', info: '', monthPicked: false };
-let S = { staff: [], entries: {}, fonds: {}, events: [], swaps: [], notifs: [], swapTag: {}, me: null };
+let S = { staff: [], entries: {}, fonds: {}, events: [], swaps: [], notifs: [], swapTag: {}, avatars: {}, me: null };
 const isAdmin = () => CLOUD.admin;
 
 // stabilní JSON (seřazené klíče) – pro porovnání, co se změnilo
@@ -965,7 +969,7 @@ window.cloudBoot = function () {
   getRedirectResult(auth).catch(e => { CLOUD.err = authErr(e); render(); });
   onAuthStateChanged(auth, user => {
     unsubAll();
-    S = { staff: [], entries: {}, fonds: {}, events: [], swaps: [], notifs: [], swapTag: {}, me: null };
+    S = { staff: [], entries: {}, fonds: {}, events: [], swaps: [], notifs: [], swapTag: {}, avatars: {}, me: null };
     CLOUD.user = user; CLOUD.email = (user?.email || '').toLowerCase(); CLOUD.myStaff = null;
     CLOUD.admin = !!user && user.emailVerified && ADMIN_EMAILS.includes(CLOUD.email);
     if (!user) { CLOUD.state = 'signedOut'; render(); return; }
@@ -986,7 +990,7 @@ function listenStaff() {
     if (CLOUD.myStaff) S.me = CLOUD.myStaff;
     else { const v = localStorage.getItem(VIEW_KEY); S.me = S.staff.some(p => p.id === v) ? v : null; }
     CLOUD.state = 'ready';
-    if (!CLOUD.started) startListeners();
+    if (!CLOUD.started) { startListeners(); listenAvatars(); }
     if (S.me !== prevMe) listenNotifs();
     startChat();
     scheduleRender();
@@ -1148,7 +1152,7 @@ function peopleList(act) {
   const groups = [1, 2, 3, 4, 5].map(b => ({ t: `Byt ${b}`, p: S.staff.filter(p => p.byt === b) }));
   groups.push({ t: 'Střídající se', p: S.staff.filter(p => !p.byt) });
   return groups.filter(g => g.p.length).map(g => `<div class="label">${g.t}</div><div class="list">${
-    g.p.map(p => `<button class="li" data-act="${act}" data-id="${p.id}"><span class="avatar" style="width:36px;height:36px;font-size:13px;background:${bytCol(p.byt)}">${esc(initials(p.name))}</span><span class="grow">${esc(p.name)}</span><span class="muted small">${p.fond} h</span></button>`).join('')
+    g.p.map(p => `<button class="li" data-act="${act}" data-id="${p.id}"><span class="avatar" style="width:36px;height:36px;font-size:13px;${avBg(p.id, bytCol(p.byt))}">${avInner(p.id, p.name)}</span><span class="grow">${esc(p.name)}</span><span class="muted small">${p.fond} h</span></button>`).join('')
   }</div>`).join('');
 }
 
@@ -1428,9 +1432,53 @@ function statsFor(pid, y, m) {
   r.swaps = (S.swaps || []).filter(s => s.status === 'approved' && (s.from === pid || s.to === pid) && (s.fromDate.startsWith(pre) || (s.toDate || '').startsWith(pre))).length;
   return r;
 }
+/* ---------- vlastní fotka v avataru: avatars/{id} = { img: dataURL 256×256 } ---------- */
+const avImg = id => S.avatars?.[id] || '';
+// obsah a styl kolečka: s fotkou je to pozadí, jinak iniciály v barvě bytu
+function avInner(id, name) { return avImg(id) ? '' : esc(initials(name)); }
+function avBg(id, col) { const f = avImg(id); return f ? `background:${col || 'var(--card2)'} url('${f}') center/cover no-repeat` : `background:${col}`; }
+function listenAvatars() {
+  const { db, collection, onSnapshot } = FB;
+  CLOUD.unsubs.push(onSnapshot(collection(db, 'avatars'), snap => {
+    S.avatars = {}; snap.docs.forEach(d => { const x = d.data(); if (x?.img) S.avatars[d.id] = x.img; });
+    scheduleRender();
+  }, e => console.warn('avatars', e)));
+}
+function avCrop(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const n = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 256;
+      c.getContext('2d').drawImage(im, (im.width - n) / 2, (im.height - n) / 2, n, n, 0, 0, 256, 256);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .82));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('obrázek')); };
+    im.src = url;
+  });
+}
+function avWrite(id, img) {
+  const { db, doc, writeBatch } = FB, b = writeBatch(db);
+  if (img) b.set(doc(db, 'avatars', id), { img, at: Date.now() }); else b.delete(doc(db, 'avatars', id));
+  if (img) S.avatars[id] = img; else delete S.avatars[id];
+  render();
+  return b.commit().then(() => toast(img ? 'Fotka uložena' : 'Fotka odebrána')).catch(e => { console.warn(e); toast('Fotku se nepodařilo uložit'); });
+}
+function avMenu(id) {
+  if (!(isAdmin() || id === CLOUD.myStaff)) return;
+  openSheet(`<h3>Profilová fotka</h3><div class="stack" style="gap:8px;margin-top:14px">
+    <button class="btn primary" data-act="avUp" data-id="${id}">Vybrat fotku</button>
+    ${avImg(id) ? `<button class="btn danger" data-act="avDel" data-id="${id}">Odebrat fotku</button>` : ''}</div>
+    <p class="muted small" style="margin:10px 2px 0">Fotka se ořízne na čtverec ze středu a uvidí ji kolegové v aplikaci a v chatu.</p>`);
+}
+function avUpload(id) {
+  const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+  f.onchange = async () => { const x = f.files?.[0]; if (!x) return; closeSheet(); try { await avWrite(id, await avCrop(x)); } catch (e) { toast('Fotku se nepodařilo načíst'); } };
+  f.click();
+}
 function profHead(p) {
   const mate = p.byt ? S.staff.filter(x => x.byt === p.byt && x.id !== p.id).map(x => x.name).join(', ') : '';
-  return `<div class="profhead"><span class="avatar big">${esc(initials(p.name))}</span><div style="flex:1;min-width:0"><h1 style="font-size:26px">${esc(p.name)}</h1>
+  const canAv = isAdmin() || p.id === CLOUD.myStaff;
+  return `<div class="profhead"><button class="avatar big avbtn" ${canAv ? `data-act="avMenu" data-id="${p.id}" aria-label="Změnit profilovou fotku"` : 'disabled'} style="${avBg(p.id, 'var(--amber)')}">${avInner(p.id, p.name)}${canAv ? '<i class="avcam" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i>' : ''}</button><div style="flex:1;min-width:0"><h1 style="font-size:26px">${esc(p.name)}</h1>
     <div class="muted small">${p.byt ? `Byt ${p.byt}${mate ? ' · s ' + esc(mate) : ''}` : 'Střídá se na bytech'}</div></div>
     <button class="qrbtn" data-act="qr" aria-label="QR kód s adresou aplikace">${QR_SVG}</button></div>`;
 }
@@ -1880,7 +1928,7 @@ function chAv(id, big) {
   const cls = 'chav' + (big ? ' big' : '');
   if (!id) return `<span class="${cls}" style="background:var(--amber)">VŠ</span>`;
   if (id === 'admin') return `<span class="${cls}" style="background:var(--violet)">SP</span>`;
-  return `<span class="${cls}" style="background:${bytCol(person(id)?.byt)}">${esc(initials(chName(id)))}</span>`;
+  return `<span class="${cls}" style="${avBg(id, bytCol(person(id)?.byt))}">${avInner(id, chName(id))}</span>`;
 }
 
 /* --- data --- */
@@ -2219,6 +2267,9 @@ document.addEventListener('click', ev => {
       break;
     }
     case 'takeEvent': takeEvent(); break;
+    case 'avMenu': avMenu(el.dataset.id); break;
+    case 'avUp': avUpload(el.dataset.id); break;
+    case 'avDel': closeSheet(); avWrite(el.dataset.id, ''); break;
     case 'inbox': openInbox(); break;
     case 'openNotif': openNotif(el.dataset.n); break;
     case 'readAll': if (ownNotifs()) { myNotifs().forEach(n => n.read = true); save(); } closeSheet(); render(); break;
