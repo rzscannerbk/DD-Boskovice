@@ -81,6 +81,17 @@ service cloud.firestore {
       allow delete: if isUser() && resource.data.staff == (isAdmin() ? 'admin' : myStaff());
     }
 
+    // přítomnost v chatu (naposledy aktivní / online) – zapisuje každý jen sebe
+    match /presence/{id} {
+      allow read: if isUser();
+      allow write: if isUser() && id == (isAdmin() ? 'admin' : myStaff());
+    }
+
+    // nastavení chatů (ztlumení, připnutí, skrytí) – jen vlastní
+    match /chatPrefs/{id} {
+      allow read, write: if isUser() && id == (isAdmin() ? 'admin' : myStaff());
+    }
+
     // profilové fotky – vidí každý schválený, mění jen majitel nebo správce
     match /avatars/{id} {
       allow read: if isUser();

@@ -48,7 +48,7 @@ const isShift = x => !!x && ((typeof x.time === 'string' && /\d[.:]\d\d\s*[-–]
 exports.pushChat = onDocumentCreated('chats/{tid}/msgs/{mid}', async e => {
   const m = e.data && e.data.data(); if (!m || !m.from) return;
   const tid = e.params.tid, { list, name } = await staffInfo();
-  const from = name(m.from), body = m.text ? m.text : (m.image ? '📷 Fotka' : '');
+  const from = name(m.from), body = m.text ? m.text : (m.image ? '📷 Fotka' : m.sticker ? 'poslal(a) samolepku' : '');
   let to = [], title = from;
   if (tid === 'vsichni') { to = [...list.map(p => p.id), 'admin']; title = `Všichni · ${from}`; }
   else if (tid.startsWith('dm_')) { const t = await db.doc('chats/' + tid).get(); to = (t.exists && t.data().members) || []; }
@@ -58,5 +58,13 @@ exports.pushChat = onDocumentCreated('chats/{tid}/msgs/{mid}', async e => {
     to = list.map(p => p.id).filter(id => isShift((ent[id] || {})[String(+d)]));
     title = `Služba ${+d}. ${+mo}. · ${from}`;
   } else return;
-  await push(to.filter(id => id !== m.from), { title, body, url: '/?chat=' + encodeURIComponent(tid), tag: 'c-' + tid }, m.from);
+  to = to.filter(id => id && id !== m.from);
+  // ztlumené chaty (chatPrefs/{id}.muted[tid]) notifikaci nedostanou
+  if (to.length) {
+    const prefs = await db.getAll(...to.map(id => db.doc('chatPrefs/' + id)));
+    const muted = new Set(prefs.filter(d => d.exists && (d.data().muted || {})[tid]).map(d => d.id));
+    to = to.filter(id => !muted.has(id));
+  }
+  const fw = m.fwd ? 'Přeposláno: ' : '';
+  await push(to, { title, body: fw + body, url: '/?chat=' + encodeURIComponent(tid), tag: 'c-' + tid }, m.from);
 });

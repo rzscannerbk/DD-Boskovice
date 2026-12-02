@@ -65,6 +65,7 @@ h2{margin:0;font-size:16px;font-weight:700}
 .srow{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:10px 12px;min-height:58px;border:0;width:100%;text-align:left}
 .srow.past{opacity:.5}
 .srow.today{outline:2px solid var(--amber)}
+.srow.tint{background:linear-gradient(100deg,color-mix(in srgb,var(--bc) 28%,var(--card)) 0%,color-mix(in srgb,var(--bc) 13%,var(--card)) 100%)}
 .srow .d{width:40px;text-align:center;flex:none}
 .srow .d small{display:block;font-size:11px;color:var(--muted)}
 .srow .d b{font-size:18px}
@@ -245,6 +246,34 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
 .field input,.field select,.field textarea{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:44px;width:100%;font-size:16px}
 .g3f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .actions{display:flex;gap:8px;margin-top:8px}
+.emo-pick{margin-top:2px}.emo-set small{display:block;color:var(--muted);font-size:12px;margin:8px 2px 5px}
+.emo-row{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.emo-b{border:0;background:var(--card);border-radius:14px;min-height:50px;display:flex;align-items:center;justify-content:center;padding:4px}
+.emo-b.my{background:color-mix(in srgb,var(--amber) 30%,var(--card));box-shadow:inset 0 0 0 1.5px var(--amber)}
+.chv-bub.stk{background:none!important;box-shadow:none;padding:0 2px}.chv-bub.stk .chv-meta{display:block;text-align:right}
+.chv-stk{display:block;line-height:0}.chv-rx .emo{vertical-align:-4px}.stkb .emo{display:block}
+.sw{position:relative;border-radius:16px}
+.sw-acts{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:center;gap:6px;padding-right:2px}
+.sw-b{width:58px;height:58px;border-radius:50%;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff;font-size:10px;font-weight:600}
+.sw-b.mute{background:#646a7a}.sw-b.pin{background:var(--blue);color:#0f1a2e}.sw-b.del{background:var(--red)}
+.sw-fg{position:relative;z-index:1;transition:transform .22s ease;touch-action:pan-y}
+.sw-fg>*{width:100%}
+.chrow.mu .chrl i{background:var(--muted)!important}
+.chmi,.chpi{display:inline-flex;vertical-align:-3px;margin-left:5px;color:var(--muted)}.chpi{margin:0 5px 0 0;color:var(--blue)}.chmi svg,.chpi svg{width:15px;height:15px}
+.chavw{position:relative;display:inline-flex;flex:none}.ond{position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:var(--green);border:2.5px solid var(--card)}
+.chon{color:var(--green);font-weight:600}.chon i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:5px;vertical-align:1px}
+.chv-m{position:relative}
+.chv-bub{transition:transform .22s ease;touch-action:pan-y}
+.chv-acts{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity .15s}
+.chv-m.open .chv-acts{opacity:1;pointer-events:auto}
+.chv-acts button{width:46px;height:46px;border-radius:50%;border:0;background:var(--card2);color:var(--text);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.chv-acts button.del{background:var(--red);color:#fff}.chv-acts small{display:none}
+.chv-m.rep .chv-bub{box-shadow:0 0 0 2px var(--amber)}
+.chv-fw{display:block;font-size:12px;opacity:.75;margin-bottom:3px;font-style:italic}
+#chPin:empty{display:none}
+.chv-pin{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:var(--card);padding:8px 14px;text-align:left;color:var(--text)}
+.chv-pin svg{color:var(--blue);flex:none}.chv-pin span{display:flex;flex-direction:column;min-width:0;font-size:13px}.chv-pin span b{font-size:12px;color:var(--blue)}.chv-pin span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chv-bub.flash{animation:chFlash 1.3s ease}@keyframes chFlash{0%,60%{box-shadow:0 0 0 3px var(--amber)}100%{box-shadow:none}}
 .vseg{margin:0 0 10px}.vseg button.on{background:color-mix(in srgb,var(--vc) 24%,var(--card2));color:var(--text);box-shadow:inset 0 0 0 1.5px var(--vc)}
 .vcal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.vcal .vh{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px}
 .vd{height:48px;border:0;border-radius:11px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:600;gap:2px;padding:0}
@@ -406,8 +435,15 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.36';
+const VERSION = '2.37';
 const CHANGELOG = [
+  { v: '2.37', date: '2. 12. 2026', items: [
+    'Moje směny jsou podbarvené barvou bytu',
+    'Chat: pod jménem „naposledy aktivní…“ nebo zelená tečka online',
+    'Chat: swipe doleva na konverzaci – ztlumit (bez notifikací), připnout nahoru, smazat',
+    'Zprávy: swipe doprava = odpovědět, swipe doleva = přeposlat, připnout, upravit, smazat; připnutá zpráva je nahoře ve vlákně',
+    'Vlastní emoji Služeb DD (5 sad po 6): reakce klepnutím na zprávu a samolepky tlačítkem vedle fotoaparátu'
+  ]},
   { v: '2.36', date: '2. 12. 2026', items: [
     'Návrh rozpisu nedává kmenové na cizí byty – na cizí byt jde kmenový jen vlastní výměnou',
     'Byt nikdy nezůstane prázdný: když nikdo nemůže, nastoupí ten, kdo volno zadal jako poslední (dovolená až úplně nakonec)'
@@ -1536,7 +1572,7 @@ function renderHome() {
         <span class="mid"><span class="t" style="display:block">Doprovod · ${esc(ev.time)}</span><span class="k" style="display:block">${esc(T.l)} · ${esc(ev.child)} · ${evByt(ev)}${ev.place ? ' · ' + esc(ev.place) : ''}</span>${E.length > 1 ? escHTML(E.slice(1)) : ''}</span>
         <span class="h" style="color:var(--violet)">${evIcon(ev.type, 18)}</span></button>`;
     }
-    return `${sep}<button class="srow ${ps ? 'past' : ''} ${!ps && idx === past.length ? 'firstup' : ''}" data-act="edit" data-id="${p.id}" data-d="${d}" data-ym="${y}-${m}">
+    return `${sep}<button class="srow ${b ? 'tint' : ''} ${ps ? 'past' : ''} ${!ps && idx === past.length ? 'firstup' : ''}" style="${b ? '--bc:' + bytCol(b) : ''}" data-act="edit" data-id="${p.id}" data-d="${d}" data-ym="${y}-${m}">
       <span class="d"><small style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}">${DOW[di]}</small><b>${d}</b></span>
       <span class="bar" style="background:${KIND[k].c}"></span>
       <span class="mid"><span class="t" style="display:block">${esc(shiftTitle(e)) || '—'}</span><span class="k" style="display:block">${bytHi(esc(shiftSub(e, p)))}${hol ? ' · svátek' : ''}</span>${swapTag(swapOf(p.id, y, m, d))}${b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : ''}${escHTML(E.filter(ev => ev.byt !== b))}</span>
@@ -2845,6 +2881,61 @@ async function importJson(file) {
    chats/{tid}            typ, members (jen dm), count, seen{id: počet}, lastSeen{id: čas}, last{text, from, at}
    chats/{tid}/msgs/{id}  from, text, image, at, replyTo{id, from, text}, rx{klic: [id]}, edited, deleted */
 const CH = { days: {}, dayUnsubs: {}, archDocs: {}, view: null, threads: {}, all: null, tid: null, peer: null, msgs: [], me: null, reply: null, edit: null, img: null, pick: false, atBottom: true, first: true };
+/* ---------- vlastní emoji Služeb DD: 5 sad × 6 (reakce i samolepky) ---------- */
+const EMO_SETS = [
+  ['Služba', ['s_kava', 's_noc', 's_konec', 's_byt', 's_vymena', 's_porada']],
+  ['Byty', ['b_1', 'b_2', 'b_3', 'b_4', 'b_5', 'b_dd']],
+  ['Reakce', ['r_palec', 'r_hotovo', 'r_diky', 'r_smich', 'r_beru', 'r_pozor']],
+  ['Nálady', ['n_spok', 'n_nadsen', 'n_unav', 'n_prekv', 'n_smut', 'n_nastv']],
+  ['Akce a doprovody', ['a_zub', 'a_doktor', 'a_psych', 'a_logo', 'a_skola', 'a_auto']]
+];
+const EMO_NAME = { s_kava: 'ranní káva', s_noc: 'noční', s_konec: 'konec služby', s_byt: 'byt', s_vymena: 'výměna', s_porada: 'porada', b_1: 'Byt 1', b_2: 'Byt 2', b_3: 'Byt 3', b_4: 'Byt 4', b_5: 'Byt 5', b_dd: 'celý domov', r_palec: 'palec', r_hotovo: 'hotovo', r_diky: 'díky', r_smich: 'smích', r_beru: 'beru', r_pozor: 'pozor', n_spok: 'spokojený', n_nadsen: 'nadšený', n_unav: 'unavený', n_prekv: 'překvapený', n_smut: 'smutný', n_nastv: 'naštvaný', a_zub: 'zubař', a_doktor: 'doktor', a_psych: 'psycholog', a_logo: 'logopedie', a_skola: 'škola', a_auto: 'odvoz' };
+const emoHouse = (c, t, n) => `<path d="M-17 0 L0 -17 L17 0 Z" fill="${c}"/><rect x="-13" y="-1" width="26" height="18" rx="3" fill="${c}"/><text x="0" y="13" text-anchor="middle" font-size="14" font-weight="700" font-family="system-ui,sans-serif" fill="${t}">${n}</text>`;
+const EMO = {
+  s_kava: '<circle r="21" fill="#3A2F1E"/><rect x="-11" y="-6" width="17" height="15" rx="3" fill="#F5B544"/><path d="M6 -2 h3 a4 4 0 0 1 0 8 h-3" fill="none" stroke="#F5B544" stroke-width="2.5"/><path d="M-6 -10 q-2 -3 0 -6 M0 -10 q-2 -3 0 -6" fill="none" stroke="#F2F1F5" stroke-width="1.8" stroke-linecap="round"/>',
+  s_noc: '<circle r="21" fill="#26315C"/><circle cx="-2" r="12" fill="#F7D046"/><circle cx="4" cy="-4" r="10" fill="#26315C"/><circle cx="9" cy="8" r="1.6" fill="#F2F1F5"/><circle cx="12" cy="-10" r="1.2" fill="#F2F1F5"/>',
+  s_konec: '<circle r="21" fill="#1F3550"/><circle r="14" fill="#F2F1F5"/><path d="M0 0 V-9 M0 0 L7 4" stroke="#1F3550" stroke-width="2.5" stroke-linecap="round"/><circle r="2" fill="#6EA8FE"/>',
+  s_byt: '<circle r="21" fill="#3D2A1A"/><path d="M-13 -1 L0 -13 L13 -1 Z" fill="#FF9F43"/><rect x="-10" y="-2" width="20" height="14" rx="2" fill="#FF9F43"/><rect x="-3" y="4" width="6" height="8" rx="1" fill="#3D2A1A"/>',
+  s_vymena: '<circle r="21" fill="#4FD1C5"/><path d="M-10 -4 H8 M4 -8 L8 -4 L4 0 M10 5 H-8 M-4 1 L-8 5 L-4 9" fill="none" stroke="#123B37" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  s_porada: '<circle r="21" fill="#2E2645"/><path d="M-13 -9 h26 a3 3 0 0 1 3 3 v12 a3 3 0 0 1 -3 3 h-14 l-6 6 v-6 h-6 a3 3 0 0 1 -3 -3 v-12 a3 3 0 0 1 3 -3 z" fill="#B79CFF"/><circle cx="-6" r="2" fill="#2E2645"/><circle r="2" fill="#2E2645"/><circle cx="6" r="2" fill="#2E2645"/>',
+  b_1: emoHouse('#FF9F43', '#3D2A1A', 1), b_2: emoHouse('#5FD38D', '#173D27', 2), b_3: emoHouse('#5B9BFF', '#14284D', 3), b_4: emoHouse('#F7D046', '#463A0E', 4), b_5: emoHouse('#FF6B6B', '#4A1515', 5),
+  b_dd: '<path d="M-19 1 L0 -18 L19 1 Z" fill="#B79CFF"/><rect x="-15" y="0" width="30" height="18" rx="3" fill="#B79CFF"/><path d="M0 14 C-9 8 -8 2 -4 2 C-2 2 0 4 0 5 C0 4 2 2 4 2 C8 2 9 8 0 14 Z" fill="#F28BB0"/>',
+  r_palec: '<circle r="21" fill="#F5B544"/><path d="M-9 -1 h5 v12 h-5 z M-3 0 l5 -10 c2 -3 6 -1 5 2 l-2 5 h6 c3 0 4 3 3 5 l-2 7 c-1 2 -2 3 -4 3 h-11 z" fill="#3A2A10"/>',
+  r_hotovo: '<circle r="21" fill="#7BD88F"/><path d="M-9 0 L-3 7 L10 -7" fill="none" stroke="#173D22" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  r_diky: '<circle r="21" fill="#3E2030"/><path d="M0 12 C-17 2 -14 -10 -6 -10 C-3 -10 -1 -8 0 -6 C1 -8 3 -10 6 -10 C14 -10 17 2 0 12 Z" fill="#F28BB0"/>',
+  r_smich: '<circle r="21" fill="#F7D046"/><path d="M-10 -5 q3 -4 6 0 M4 -5 q3 -4 6 0" fill="none" stroke="#463A0E" stroke-width="2.2" stroke-linecap="round"/><path d="M-10 3 h20 a10 10 0 0 1 -20 0 z" fill="#463A0E"/><path d="M-6 8 q6 4 12 0" fill="#FF6B6B"/>',
+  r_beru: '<circle r="21" fill="#4FD1C5"/><text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" font-family="system-ui,sans-serif" fill="#123B37">beru</text>',
+  r_pozor: '<path d="M0 -19 L19 15 H-19 Z" fill="#F5B544" stroke="#F5B544" stroke-width="3" stroke-linejoin="round"/><rect x="-2" y="-7" width="4" height="12" rx="2" fill="#3A2A10"/><circle cy="10" r="2.3" fill="#3A2A10"/>',
+  n_spok: '<circle r="21" fill="#F7D046"/><circle cx="-7" cy="-4" r="2.4" fill="#463A0E"/><circle cx="7" cy="-4" r="2.4" fill="#463A0E"/><path d="M-9 5 q9 8 18 0" fill="none" stroke="#463A0E" stroke-width="2.4" stroke-linecap="round"/>',
+  n_nadsen: '<circle r="21" fill="#F7D046"/><path d="M-11 -6 l3 -3 l3 3 M5 -6 l3 -3 l3 3" fill="none" stroke="#463A0E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cy="7" rx="7" ry="6" fill="#463A0E"/><circle cx="-13" cy="3" r="3" fill="#FF9F43" opacity=".6"/><circle cx="13" cy="3" r="3" fill="#FF9F43" opacity=".6"/>',
+  n_unav: '<circle r="21" fill="#E8C64A"/><path d="M-11 -3 h7 M4 -3 h7" stroke="#463A0E" stroke-width="2.4" stroke-linecap="round"/><path d="M-5 9 h10" stroke="#463A0E" stroke-width="2.4" stroke-linecap="round"/><text x="10" y="-10" font-size="11" font-weight="700" font-family="system-ui,sans-serif" fill="#6EA8FE">z</text>',
+  n_prekv: '<circle r="21" fill="#F7D046"/><circle cx="-7" cy="-5" r="3" fill="#463A0E"/><circle cx="7" cy="-5" r="3" fill="#463A0E"/><ellipse cy="8" rx="4" ry="5" fill="#463A0E"/><path d="M-11 -12 q4 -3 8 -1 M3 -13 q4 -2 8 1" fill="none" stroke="#463A0E" stroke-width="1.8" stroke-linecap="round"/>',
+  n_smut: '<circle r="21" fill="#F7D046"/><circle cx="-7" cy="-4" r="2.4" fill="#463A0E"/><circle cx="7" cy="-4" r="2.4" fill="#463A0E"/><path d="M-8 10 q8 -7 16 0" fill="none" stroke="#463A0E" stroke-width="2.4" stroke-linecap="round"/><path d="M-9 1 q-3 5 0 7 q3 -2 0 -7 z" fill="#6EA8FE"/>',
+  n_nastv: '<circle r="21" fill="#FF8A6B"/><path d="M-12 -9 l7 4 M12 -9 l-7 4" stroke="#4A1515" stroke-width="2.4" stroke-linecap="round"/><circle cx="-7" cy="-1" r="2.2" fill="#4A1515"/><circle cx="7" cy="-1" r="2.2" fill="#4A1515"/><path d="M-7 11 q7 -6 14 0" fill="none" stroke="#4A1515" stroke-width="2.4" stroke-linecap="round"/>',
+  a_zub: '<circle r="21" fill="#1F3550"/><path d="M-9 -10 c3 -2 6 -1 9 1 c3 -2 6 -3 9 -1 c3 3 2 9 0 13 c-1 4 -1 9 -3 11 c-2 1 -3 -2 -4 -6 c-1 -3 -3 -3 -4 0 c-1 4 -2 7 -4 6 c-2 -2 -2 -7 -3 -11 c-2 -4 -3 -10 0 -13 z" fill="#F2F1F5"/>',
+  a_doktor: '<circle r="21" fill="#F2F1F5"/><rect x="-4" y="-13" width="8" height="26" rx="2" fill="#FF6B6B"/><rect x="-13" y="-4" width="26" height="8" rx="2" fill="#FF6B6B"/>',
+  a_psych: '<circle r="21" fill="#2E2645"/><circle cx="-2" cy="-4" r="10" fill="#B79CFF"/><path d="M-12 14 c2 -9 18 -9 20 0 z" fill="#B79CFF"/><path d="M-2 0 C-7 -3 -6 -8 -3 -8 C-2 -8 -2 -7 -2 -6 C-2 -7 -1 -8 0 -8 C3 -8 4 -3 -2 0 Z" fill="#F28BB0"/>',
+  a_logo: '<circle r="21" fill="#3E2030"/><path d="M-13 0 q6 -9 13 -4 q7 -5 13 4 q-6 10 -13 10 q-7 0 -13 -10 z" fill="#F28BB0"/><path d="M-13 0 q13 4 26 0" fill="none" stroke="#3E2030" stroke-width="1.8"/><path d="M12 -12 v-5 M15 -14 v-4" stroke="#F7D046" stroke-width="2" stroke-linecap="round"/>',
+  a_skola: '<circle r="21" fill="#173D27"/><rect x="-10" y="-9" width="20" height="21" rx="5" fill="#5FD38D"/><path d="M-5 -9 v-4 a5 5 0 0 1 10 0 v4" fill="none" stroke="#5FD38D" stroke-width="2.4"/><rect x="-6" y="1" width="12" height="7" rx="2" fill="#173D27"/>',
+  a_auto: '<circle r="21" fill="#14284D"/><path d="M-14 3 l3 -8 c1 -2 2 -3 4 -3 h14 c2 0 3 1 4 3 l3 8 v6 h-28 z" fill="#5B9BFF"/><path d="M-8 -5 h16 l2 6 h-20 z" fill="#14284D"/><circle cx="-8" cy="9" r="3.5" fill="#F2F1F5"/><circle cx="8" cy="9" r="3.5" fill="#F2F1F5"/>'
+};
+const emoSvg = (k, s = 22) => EMO[k] ? `<svg class="emo" width="${s}" height="${s}" viewBox="-22 -22 44 44" aria-label="${esc(EMO_NAME[k] || k)}" role="img">${EMO[k]}</svg>` : '';
+// mřížka všech sad: act = chRx (reakce) / chStk (samolepka)
+function emoGrid(act, mid, mine = []) {
+  return EMO_SETS.map(([t, L]) => `<div class="emo-set"><small>${t}</small><div class="emo-row">${L.map(k => `<button class="emo-b${mine.includes(k) ? ' my' : ''}" data-act="${act}" data-k="${k}"${mid ? ` data-mid="${mid}" data-close="1"` : ''} aria-label="${esc(EMO_NAME[k])}">${emoSvg(k, act === 'chStk' ? 44 : 34)}</button>`).join('')}</div></div>`).join('');
+}
+async function chSendSticker(k) {
+  if (!EMO[k] || !CH.tid || chAs()) return; closeSheet();
+  const { db, doc, writeBatch, increment } = FB, me = CH.me, tid = CH.tid, at = Date.now(), b = writeBatch(db), t = chThread(tid);
+  const td = { typ: tid === 'vsichni' ? 'all' : chIsDay(tid) ? 'day' : 'dm', count: increment(1), last: { text: 'Samolepka: ' + (EMO_NAME[k] || ''), from: me, at }, seen: { [me]: (t?.count || 0) + 1 }, lastSeen: { [me]: at } };
+  if (tid !== 'vsichni' && !chIsDay(tid)) td.members = t?.members || [me, CH.peer].sort();
+  b.set(doc(db, 'chats', tid), td, { merge: true });
+  b.set(doc(db, 'chats', tid, 'msgs', 'm' + at.toString(36) + Math.random().toString(36).slice(2, 6)), { from: me, text: '', at, sticker: k });
+  CH.atBottom = true;
+  const wasNew = !t;
+  try { const p = b.commit(); if (wasNew) setTimeout(() => { if (!CH.msgFor && chThread(tid)) chSubMsgs(); }, 300); await p; } catch (e) { console.warn(e); toast('Samolepku se nepodařilo odeslat'); }
+}
+
 const RX = [['palec', '👍'], ['srdce', '❤️'], ['smich', '😂'], ['wow', '😮'], ['smutek', '😢'], ['diky', '🙏']];
 const RXE = Object.fromEntries(RX);
 const CHI = {
@@ -2894,7 +2985,7 @@ async function chLoadArchive() {
 }
 const chPeerOf = tid => tid === 'vsichni' || chIsDay(tid) ? null : (chThread(tid)?.members || []).find(x => x !== CH.me) || CH.peer || CH.me;
 const chUnread = t => t && !chAs() ? Math.max(0, (t.count || 0) - ((t.seen || {})[CH.me] || 0)) : 0;
-const chatBadge = () => !CH.me ? 0 : chUnread(CH.all) + Object.values(CH.threads).reduce((s, t) => s + chUnread(t), 0) + Object.values(CH.days).reduce((s, t) => s + chUnread(t), 0);
+const chatBadge = () => !CH.me ? 0 : (chMuted('vsichni') ? 0 : chUnread(CH.all)) + Object.entries(CH.threads).reduce((s, [k, t]) => s + (chMuted(k) ? 0 : chUnread(t)), 0) + Object.entries(CH.days).reduce((s, [k, t]) => s + (chMuted(k) ? 0 : chUnread(t)), 0);
 const chHm = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function chDay(t) {
   const d = new Date(t), a = new Date(); a.setHours(0, 0, 0, 0); const x = new Date(d); x.setHours(0, 0, 0, 0);
@@ -2917,6 +3008,136 @@ function chAv(id, big) {
 }
 
 /* --- data --- */
+/* ---------- chat: přítomnost, ztlumení/připnutí/skrytí, swipe, připnuté zprávy, přeposlání ---------- */
+const PRES = { all: {}, timer: 0 };
+const PRES_ON = 150000; // online = aktivní v posledních 2,5 min
+function presBeat() {
+  const me = chatMe(); if (!me || document.hidden || !window.FB?.writeBatch || CLOUD.state !== 'ready') return;
+  const { db, doc, writeBatch } = FB, b = writeBatch(db); b.set(doc(db, 'presence', me), { at: Date.now() }); b.commit().catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) presBeat(); });
+const isOnline = id => Date.now() - (PRES.all[id] || 0) < PRES_ON;
+function presText(id) {
+  const at = PRES.all[id]; if (!at) return '';
+  if (isOnline(id)) return '<span class="chon"><i></i>online</span>';
+  const d = new Date(at), a = new Date(); a.setHours(0, 0, 0, 0); const x = new Date(d); x.setHours(0, 0, 0, 0);
+  const diff = Math.round((a - x) / 864e5), hm = chHm(at);
+  return `naposledy aktivní ${diff === 0 ? 'dnes' : diff === 1 ? 'včera' : `${d.getDate()}. ${d.getMonth() + 1}.`} v ${hm}`;
+}
+// nastavení chatů: chatPrefs/{me} = { muted: { tid: true }, pinned: { tid: čas }, hidden: { tid: čas } }
+const chPrefs = () => CH.prefs || (CH.prefs = { muted: {}, pinned: {}, hidden: {} });
+const chMuted = tid => !!chPrefs().muted?.[tid];
+const chPinnedT = tid => !!chPrefs().pinned?.[tid];
+function chPrefSave(fn) {
+  if (chAs()) return; const P = JSON.parse(JSON.stringify(chPrefs())); P.muted ??= {}; P.pinned ??= {}; P.hidden ??= {}; fn(P); CH.prefs = P;
+  const { db, doc, writeBatch } = FB, b = writeBatch(db); b.set(doc(db, 'chatPrefs', CH.me), P); b.commit().catch(e => { console.warn(e); toast('Uložení se nepovedlo'); });
+  render();
+}
+function chExtStart() {
+  const { db, doc, collection, onSnapshot } = FB, me = CH.me;
+  CH.unsubP = onSnapshot(doc(db, 'chatPrefs', me), s => { CH.prefs = s.exists() ? s.data() : { muted: {}, pinned: {}, hidden: {} }; chatChanged(); }, e => console.warn('chatPrefs', e));
+  CH.unsubPres = onSnapshot(collection(db, 'presence'), s => { s.docs.forEach(d => PRES.all[d.id] = d.data().at || 0); if (CH.tid) chRenderHead(); else if (UI.tab === 'chat') scheduleRender(); }, e => console.warn('presence', e));
+  presBeat(); clearInterval(PRES.timer); PRES.timer = setInterval(() => { presBeat(); if (CH.tid) chRenderHead(); }, 60000);
+}
+function chExtStop() { ['unsubP', 'unsubPres'].forEach(k => { if (CH[k]) { CH[k](); CH[k] = null; } }); clearInterval(PRES.timer); }
+// řádek seznamu obalený swipem doleva: ztlumit / připnout / smazat
+function chSw(tid, inner, canDel) {
+  const mu = chMuted(tid), pi = chPinnedT(tid);
+  return `<div class="sw" data-tid="${esc(tid)}"><div class="sw-acts">
+    <button class="sw-b mute" data-act="chMute" data-tid="${esc(tid)}" aria-label="${mu ? 'Zrušit ztlumení' : 'Ztlumit'}">${mu ? CHX.bell : CHX.bellOff}<small>${mu ? 'Zvuk' : 'Ztlumit'}</small></button>
+    <button class="sw-b pin" data-act="chPinT" data-tid="${esc(tid)}" aria-label="${pi ? 'Odepnout' : 'Připnout'}">${CHX.pin}<small>${pi ? 'Odepnout' : 'Připnout'}</small></button>
+    ${canDel ? `<button class="sw-b del" data-act="chHide" data-tid="${esc(tid)}" aria-label="Smazat">${CHX.trash}<small>Smazat</small></button>` : ''}
+  </div><div class="sw-fg">${inner}</div></div>`;
+}
+const CHX = {
+  bellOff: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.7 21a2 2 0 0 1-3.4 0M18 8a6 6 0 0 0-9.3-5M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14M3 3l18 18"/></svg>',
+  bell: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+  pin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 10.8V4h6v6.8l2.7 3.2H6.3z"/></svg>',
+  trash: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>',
+  edit: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  fwd: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></svg>',
+  reply: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v5"/></svg>'
+};
+// tlačítka pod bublinou (odkrytá swipem doleva)
+function chMsgActs(m) {
+  if (m.deleted || chAs()) return '';
+  const mine = m.from === CH.me, pinned = chThread(CH.tid)?.pinned?.mid === m.id;
+  return `<span class="chv-acts">
+    <button data-act="chFwd" data-mid="${m.id}" aria-label="Přeposlat">${CHX.fwd}<small>Přeposlat</small></button>
+    <button data-act="chPinM" data-mid="${m.id}" aria-label="${pinned ? 'Odepnout' : 'Připnout'}">${CHX.pin}<small>${pinned ? 'Odepnout' : 'Připnout'}</small></button>
+    ${mine && m.text ? `<button data-act="chEdit" data-mid="${m.id}" aria-label="Upravit">${CHX.edit}<small>Upravit</small></button>` : ''}
+    ${mine ? `<button class="del" data-act="chDel" data-mid="${m.id}" aria-label="Smazat">${CHX.trash}<small>Smazat</small></button>` : ''}
+  </span>`;
+}
+function chPinBar() {
+  const el = $('#chPin'); if (!el) return; const p = chThread(CH.tid)?.pinned;
+  el.innerHTML = p?.mid ? `<button class="chv-pin" data-act="chGoPin" data-mid="${esc(p.mid)}">${CHX.pin}<span><b>Připnuto · ${esc(chName(p.from))}</b>${esc(p.text || '📷 Fotka')}</span></button>` : '';
+}
+function chPinMsg(mid) {
+  const m = CH.msgs.find(x => x.id === mid); if (!m) return; const t = chThread(CH.tid);
+  const val = t?.pinned?.mid === mid ? null : { mid, from: m.from, text: (m.text || (m.image ? '📷 Fotka' : m.sticker ? 'Samolepka: ' + (EMO_NAME[m.sticker] || '') : '')).slice(0, 140), at: Date.now(), by: CH.me };
+  const { db, doc, writeBatch } = FB, b = writeBatch(db);
+  b.set(doc(db, 'chats', CH.tid), { pinned: val }, { merge: true });
+  b.commit().then(() => toast(val ? 'Zpráva připnuta' : 'Zpráva odepnuta')).catch(e => { console.warn(e); toast('Nepovedlo se'); });
+}
+// přeposlání do jiného chatu
+function chFwdPick(mid) {
+  const m = CH.msgs.find(x => x.id === mid); if (!m) return; CH.fwdMsg = m;
+  const days = Object.keys(CH.dayUnsubs).sort().filter(tid => chMine(chDayDate(tid)) && chDayState(tid) !== 'archiv');
+  const people = [...S.staff.map(p => p.id), 'admin'].filter(id => id !== CH.me).sort((a, b) => chName(a).localeCompare(chName(b), 'cs'));
+  openSheet(`<h3>Přeposlat zprávu</h3><p class="muted small" style="margin:2px 0 10px">${m.sticker ? emoSvg(m.sticker, 40) : `„${esc((m.text || '📷 Fotka').slice(0, 80))}“`}</p>
+    <div class="stack" style="gap:6px">
+      <button class="chrow" data-act="chFwdTo" data-tid="vsichni">${chAv(null)}<span class="chrb"><b>Všichni</b></span></button>
+      ${days.map(tid => `<button class="chrow" data-act="chFwdTo" data-tid="${tid}"><span class="chav cal"><small>${DOW[(chDayDate(tid).getDay() + 6) % 7]}</small>${chDayDate(tid).getDate()}</span><span class="chrb"><b>${esc(chDayTitle(tid))}</b></span></button>`).join('')}
+      ${people.map(id => `<button class="chrow" data-act="chFwdTo" data-tid="${chDmId(CH.me, id)}" data-peer="${esc(id)}">${chAv(id)}<span class="chrb"><b>${esc(chName(id))}</b></span></button>`).join('')}
+    </div>`);
+}
+async function chFwdTo(tid, peer) {
+  const m = CH.fwdMsg; if (!m) return; closeSheet();
+  const { db, doc, writeBatch, increment } = FB, me = CH.me, at = Date.now(), b = writeBatch(db), t = chThread(tid);
+  const msg = { from: me, text: m.text || '', at, fwd: { from: m.from } }; if (m.image) msg.image = m.image; if (m.sticker) msg.sticker = m.sticker;
+  const td = { typ: tid === 'vsichni' ? 'all' : chIsDay(tid) ? 'day' : 'dm', count: increment(1), last: { text: '↪ ' + (m.sticker ? 'Samolepka' : m.image ? (m.text ? '📷 ' + m.text : '📷 Fotka') : m.text).slice(0, 140), from: me, at }, seen: { [me]: (t?.count || 0) + 1 }, lastSeen: { [me]: at } };
+  if (tid.startsWith('dm_')) td.members = t?.members || [me, peer].sort();
+  b.set(doc(db, 'chats', tid), td, { merge: true });
+  b.set(doc(db, 'chats', tid, 'msgs', 'm' + at.toString(36) + Math.random().toString(36).slice(2, 6)), msg);
+  try { await b.commit(); toast('Přeposláno'); } catch (e) { console.warn(e); toast('Přeposlání se nepovedlo'); }
+}
+// společný swipe: řádky seznamu (doleva = akce) a bubliny (doprava = odpověď, doleva = akce)
+const SW = { el: null, x0: 0, y0: 0, dx: 0, axis: null, base: 0, open: null, kind: null, suppress: false };
+function swClose(except) { document.querySelectorAll('.sw.open, .chv-m.open').forEach(r => { if (r === except) return; r.classList.remove('open'); const fg = r.querySelector('.sw-fg') || r.querySelector('.chv-bub'); if (fg) fg.style.transform = ''; }); if (!except) SW.open = null; }
+document.addEventListener('touchstart', e => {
+  const fg = e.target.closest('.sw-fg, .chv-bub'); if (!fg || e.touches.length > 1) { if (!e.target.closest('.sw-acts, .chv-acts')) swClose(); return; }
+  const row = fg.closest('.sw, .chv-m'); if (!row) return;
+  if (fg.classList.contains('chv-bub') && (!row.querySelector('.chv-acts') || chAs())) { SW.el = null; return; }
+  if (SW.open && SW.open !== row) swClose();
+  SW.el = row; SW.fg = fg; SW.kind = row.classList.contains('sw') ? 'row' : 'msg'; SW.x0 = e.touches[0].clientX; SW.y0 = e.touches[0].clientY; SW.dx = 0; SW.axis = null;
+  SW.w = (row.querySelector('.sw-acts, .chv-acts')?.offsetWidth || 0) + 8; SW.base = row.classList.contains('open') ? -SW.w : 0; fg.style.transition = 'none';
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!SW.el) return; const dx = e.touches[0].clientX - SW.x0, dy = e.touches[0].clientY - SW.y0;
+  if (!SW.axis) { if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) SW.axis = 'x'; else if (Math.abs(dy) > 8) { SW.axis = 'y'; } }
+  if (SW.axis !== 'x') return;
+  if (e.cancelable) e.preventDefault();
+  let x = SW.base + dx; const maxR = SW.kind === 'msg' ? 80 : 0; x = Math.max(-SW.w - 30, Math.min(maxR, x)); SW.dx = x;
+  SW.fg.style.transform = `translateX(${x}px)`;
+  if (SW.kind === 'msg') SW.el.classList.toggle('rep', x > 50);
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  if (!SW.el) return; const row = SW.el, fg = SW.fg; SW.el = null; fg.style.transition = '';
+  if (SW.axis !== 'x') return;
+  SW.suppress = true; setTimeout(() => SW.suppress = false, 350);
+  row.classList.remove('rep');
+  if (SW.kind === 'msg' && SW.dx > 50) { fg.style.transform = ''; const mid = fg.dataset.mid; const m = CH.msgs.find(x => x.id === mid); if (m && !chAs()) { CH.reply = m; CH.edit = null; chBar(); $('#chText')?.focus(); } return; }
+  if (SW.dx < -40) { row.classList.add('open'); fg.style.transform = `translateX(${-SW.w}px)`; SW.open = row; }
+  else { row.classList.remove('open'); fg.style.transform = ''; if (SW.open === row) SW.open = null; }
+});
+// klepnutí po swipu nebo na odkrytý řádek nemá nic otevřít
+document.addEventListener('click', e => {
+  if (SW.suppress && e.target.closest('.sw-fg, .chv-bub')) { e.stopPropagation(); e.preventDefault(); return; }
+  const open = e.target.closest('.sw.open, .chv-m.open');
+  if (open && !e.target.closest('.sw-acts, .chv-acts')) { e.stopPropagation(); e.preventDefault(); swClose(); }
+}, true);
+
 function startChat() {
   const me = chatMe(); if (!me || !window.FB?.writeBatch || CH.me === me) return;
   stopChat(); CH.me = me;
@@ -2925,9 +3146,9 @@ function startChat() {
   CH.unsubT = onSnapshot(query(collection(db, 'chats'), where('members', 'array-contains', me)), s => {
     CH.threads = {}; s.docs.forEach(d => { CH.threads[d.id] = d.data(); }); chatChanged();
   }, e => console.warn('chat', e));
-  CH.dayKey = null; chSyncDays();
+  CH.dayKey = null; chSyncDays(); chExtStart();
 }
-function stopChat() { ['unsubA', 'unsubT', 'unsubM'].forEach(k => { if (CH[k]) { CH[k](); CH[k] = null; } }); Object.values(CH.dayUnsubs).forEach(u => u()); CH.dayUnsubs = {}; CH.days = {}; CH.dayKey = null; CH.me = null; CH.msgFor = null; }
+function stopChat() { chExtStop(); ['unsubA', 'unsubT', 'unsubM'].forEach(k => { if (CH[k]) { CH[k](); CH[k] = null; } }); Object.values(CH.dayUnsubs).forEach(u => u()); CH.dayUnsubs = {}; CH.days = {}; CH.dayKey = null; CH.me = null; CH.msgFor = null; }
 function chatChanged() {
   if (CH.tid) { if (CH.msgFor !== CH.tid && chThread(CH.tid)) chSubMsgs(); chRenderHead(); chRenderMsgs(); chMarkSeen(); }
   if (UI.tab === 'chat' && !CH.tid) scheduleRender(); else navBadges();
@@ -2966,7 +3187,7 @@ async function chSend() {
   } else {
     const msg = { from: me, text, at };
     if (img) msg.image = img;
-    if (CH.reply) msg.replyTo = { id: CH.reply.id, from: CH.reply.from, text: (CH.reply.text || (CH.reply.image ? '📷 Fotka' : '')).slice(0, 120) };
+    if (CH.reply) msg.replyTo = { id: CH.reply.id, from: CH.reply.from, text: (CH.reply.text || (CH.reply.image ? '📷 Fotka' : CH.reply.sticker ? 'Samolepka: ' + (EMO_NAME[CH.reply.sticker] || '') : '')).slice(0, 120) };
     const td = { typ: tid === 'vsichni' ? 'all' : chIsDay(tid) ? 'day' : 'dm', count: increment(1), last: { text: img ? (text ? '📷 ' + text : '📷 Fotka') : text.slice(0, 140), from: me, at }, seen: { [me]: (t?.count || 0) + 1 }, lastSeen: { [me]: at } };
     if (tid !== 'vsichni' && !chIsDay(tid)) td.members = t?.members || [me, CH.peer].sort();
     b.set(doc(db, 'chats', tid), td, { merge: true });
@@ -3017,7 +3238,7 @@ function chRow(tid, t) {
   const peer = chPeerOf(tid), un = chUnread(t), last = t?.last;
   const title = tid === 'vsichni' ? 'Všichni' : chName(peer);
   const lt = last ? (last.from === CH.me ? 'Ty: ' : tid === 'vsichni' ? chSur(last.from) + ': ' : '') + last.text : tid === 'vsichni' ? 'Zpráva pro celý tým' : 'Zatím žádné zprávy';
-  return `<button class="chrow${un ? ' un' : ''}" data-act="chOpen" data-tid="${esc(tid)}">${chAv(peer)}<span class="chrb"><span class="chrt"><b>${esc(title)}</b><small>${chWhen(last?.at)}</small></span><span class="chrl"><span>${esc(lt)}</span>${un ? `<i>${un > 99 ? '99+' : un}</i>` : ''}</span></span></button>`;
+  return `<button class="chrow${un ? ' un' : ''}${chMuted(tid) ? ' mu' : ''}" data-act="chOpen" data-tid="${esc(tid)}"><span class="chavw">${chAv(peer)}${peer && isOnline(peer) ? '<i class="ond"></i>' : ''}</span><span class="chrb"><span class="chrt"><b>${chPinnedT(tid) ? '<span class="chpi">' + CHX.pin + '</span>' : ''}${esc(title)}${chMuted(tid) ? '<span class="chmi">' + CHX.bellOff + '</span>' : ''}</b><small>${chWhen(last?.at)}</small></span><span class="chrl"><span>${esc(lt)}</span>${un ? `<i>${un > 99 ? '99+' : un}</i>` : ''}</span></span></button>`;
 }
 function chMemHTML(tid) {
   const dt = chDayDate(tid);
@@ -3051,12 +3272,19 @@ function renderChat() {
     + `<div class="label">Soukromé zprávy</div><div class="card small muted">Soukromé zprávy vychovatele zůstávají soukromé i v náhledu.</div>`
     + `<button class="btn" style="width:100%;margin-top:16px" data-act="chArch" data-v="1">Archiv služeb</button>`;
   const asBar = CLOUD.admin && S.me && CH.asOff ? `<div class="chas"><span>Pohled správce – všechny služby</span><button class="btn small" data-act="chAsOff" data-v="0">Jako ${esc(chName(S.me).split(' ')[0])}</button></div>` : '';
-  const dms = Object.entries(CH.threads).filter(([, t]) => t.typ === 'dm').sort((a, b) => (b[1].last?.at || 0) - (a[1].last?.at || 0));
+  const hid = chPrefs().hidden || {};
+  const dms = Object.entries(CH.threads).filter(([id, t]) => t.typ === 'dm' && !(hid[id] && !((t.last?.at || 0) > hid[id]))).sort((a, b) => (b[1].last?.at || 0) - (a[1].last?.at || 0));
+  const pins = chPrefs().pinned || {}, isPin = tid => !!pins[tid];
+  const item = tid => tid === 'vsichni' ? chSw('vsichni', chRow('vsichni', CH.all), false) : chIsDay(tid) ? chSw(tid, chDayCard(tid), false) : chSw(tid, chRow(tid, CH.threads[tid]), true);
+  const pinned = ['vsichni', ...days, ...dms.map(([id]) => id)].filter(isPin).sort((a, b) => pins[b] - pins[a]);
+  const dU = days.filter(t => !isPin(t)), mU = dms.filter(([id]) => !isPin(id));
   return head('Chat', profBtn()) + asBar
-    + `<div class="label">Služby</div>` + (days.length ? `<div class="stack" style="gap:8px">${days.map(chDayCard).join('')}</div>` : '<div class="card small muted">Teď nemáš žádnou službu. Vlákno služby se objeví den předem.</div>')
-    + `<div class="label">Společné</div>${chRow('vsichni', CH.all)}`
+    + (pinned.length ? `<div class="label">Připnuté</div><div class="stack" style="gap:8px">${pinned.map(item).join('')}</div>` : '')
+    + (dU.length || !days.length ? `<div class="label">Služby</div>` + (dU.length ? `<div class="stack" style="gap:8px">${dU.map(item).join('')}</div>` : '<div class="card small muted">Teď nemáš žádnou službu. Vlákno služby se objeví den předem.</div>') : '')
+    + (isPin('vsichni') ? '' : `<div class="label">Společné</div>${item('vsichni')}`)
     + `<div class="label">Soukromé zprávy</div>`
-    + (dms.length ? `<div class="stack" style="gap:6px">${dms.map(([id, t]) => chRow(id, t)).join('')}</div>` : `<div class="card small muted">Zatím žádné. Napiš kolegovi přes kruhové plus dole → Zpráva v chatu.</div>`)
+    + (mU.length ? `<div class="stack" style="gap:6px">${mU.map(([id]) => item(id)).join('')}</div>` : `<div class="card small muted">${dms.length ? 'Ostatní soukromé zprávy jsou připnuté nahoře.' : 'Zatím žádné. Napiš kolegovi přes kruhové plus dole → Zpráva v chatu.'}</div>`)
+    + `<p class="muted small" style="margin:10px 2px 0">Tip: chat potáhni doleva – ztlumit, připnout, smazat.</p>`
     + `<button class="btn" style="width:100%;margin-top:16px" data-act="chArch" data-v="1">Archiv služeb</button>`;
 }
 
@@ -3065,9 +3293,10 @@ function chOpen(tid, peer) {
   const ro = (chIsDay(tid) && chDayState(tid) === 'archiv') || !!chAs();
   CH.tid = tid; CH.peer = peer || null; CH.reply = CH.edit = CH.img = null; CH.msgs = []; CH.atBottom = true; CH.first = true; CH.pick = false;
   let v = $('#chatView'); if (!v) { v = document.createElement('div'); v.id = 'chatView'; document.body.appendChild(v); }
-  v.innerHTML = `<div class="chv-h" id="chHead"></div><div class="chv-msgs" id="chMsgs"></div>
+  v.innerHTML = `<div class="chv-h" id="chHead"></div><div id="chPin"></div><div class="chv-msgs" id="chMsgs"></div>
     <div class="chv-in">${ro ? `<p class="chv-ro">${chAs() ? 'Náhled jako ' + esc(chName(chAs())) + ' – jen ke čtení' : 'Archiv služby – jen ke čtení'}</p>` : `<div id="chBar"></div><div class="chv-row">
       <button class="chv-ib" data-act="chPhoto" aria-label="Poslat fotku">${CHI.cam}</button>
+      <button class="chv-ib stkb" data-act="chStkPick" aria-label="Poslat samolepku">${emoSvg('n_spok', 24)}</button>
       <textarea id="chText" rows="1" maxlength="2000" placeholder="Zpráva"></textarea>
       <button class="chv-send" data-act="chSend" aria-label="Odeslat">${CHI.send}</button></div>`}</div>
     <input type="file" id="chFile" accept="image/*" hidden>`;
@@ -3104,12 +3333,14 @@ function chRenderHead() {
   const h = $('#chHead'); if (!h) return;
   const tid = CH.tid, peer = chPeerOf(tid), p = person(peer);
   if (chIsDay(tid)) {
+    chPinBar();
     const dt = chDayDate(tid), lbl = { zitra: 'zítra', dnes: 'dnes', vcera: 'včera', archiv: 'archiv' }[chDayState(tid)] || '';
     h.innerHTML = `<button class="chv-back" data-act="chBack" aria-label="Zpět na seznam">${CHI.back}</button><span class="chav cal"><small>${DOW[(dt.getDay() + 6) % 7]}</small>${dt.getDate()}</span><div class="chv-ht"><b>${esc(chDayTitle(tid, true))}${lbl ? ` · ${lbl}` : ''}</b><small class="chv-mem">${chMemHTML(tid)}</small></div>`;
     return;
   }
-  const sub = tid === 'vsichni' ? `${S.staff.length} vychovatelů a správce` : peer === 'admin' ? 'Správce' : p?.byt ? 'Byt ' + p.byt : 'střídá';
-  h.innerHTML = `<button class="chv-back" data-act="chBack" aria-label="Zpět na seznam">${CHI.back}</button>${chAv(tid === 'vsichni' ? null : peer)}<div class="chv-ht"><b>${esc(tid === 'vsichni' ? 'Všichni' : chName(peer))}</b><small>${esc(sub)}</small></div>`;
+  const sub = tid === 'vsichni' ? esc(`${S.staff.length} vychovatelů a správce`) : (peer && presText(peer)) || esc(peer === 'admin' ? 'Správce' : p?.byt ? 'Byt ' + p.byt : 'střídá');
+  h.innerHTML = `<button class="chv-back" data-act="chBack" aria-label="Zpět na seznam">${CHI.back}</button>${chAv(tid === 'vsichni' ? null : peer)}<div class="chv-ht"><b>${esc(tid === 'vsichni' ? 'Všichni' : chName(peer))}</b><small>${sub}</small></div>`;
+  chPinBar();
 }
 function chStatus(t, m) {
   if (m._pend) return 'Odesílá se…';
@@ -3127,10 +3358,10 @@ function chRenderMsgs() {
   for (const m of CH.msgs) {
     const dl = chDay(m.at); if (dl !== lastDay) { h += `<div class="chv-day">${dl}</div>`; lastDay = dl; lastFrom = null; }
     const mine = m.from === CH.me;
-    const rx = Object.entries(m.rx || {}).filter(([, a]) => a?.length).map(([k, a]) => `<button class="${a.includes(CH.me) ? 'my' : ''}" data-act="chRx" data-mid="${m.id}" data-k="${k}" title="${esc(a.map(chSur).join(', '))}">${RXE[k] || '?'} ${a.length}</button>`).join('');
+    const rx = Object.entries(m.rx || {}).filter(([, a]) => a?.length).map(([k, a]) => `<button class="${a.includes(CH.me) ? 'my' : ''}" data-act="chRx" data-mid="${m.id}" data-k="${k}" title="${esc(a.map(chSur).join(', '))}">${RXE[k] || emoSvg(k, 18) || '?'} ${a.length}</button>`).join('');
     const body = m.deleted ? '<span class="chv-del">Zpráva byla smazána</span>'
-      : `${m.replyTo ? `<span class="chv-q"><b>${esc(chName(m.replyTo.from))}</b>${esc(m.replyTo.text)}</span>` : ''}${m.image ? `<img src="${m.image}" alt="Fotka" data-act="chImg" data-mid="${m.id}">` : ''}${m.text ? `<span class="chv-tx">${chLink(m.text)}</span>` : ''}`;
-    h += `<div class="chv-m${mine ? ' mine' : ''}">${group && !mine && lastFrom !== m.from ? `<span class="chv-who">${esc(chName(m.from))}</span>` : ''}<div class="chv-bub${m.image && !m.deleted ? ' pic' : ''}"${m.deleted ? '' : ` data-act="chMenu" data-mid="${m.id}"`}>${body}<span class="chv-meta">${m.edited && !m.deleted ? 'upraveno · ' : ''}${chHm(m.at)}</span></div>${rx ? `<div class="chv-rx">${rx}</div>` : ''}</div>`;
+      : `${m.fwd ? `<span class="chv-fw">↪ Přeposláno${m.fwd.from && m.fwd.from !== m.from ? ' od ' + esc(chName(m.fwd.from)) : ''}</span>` : ''}${m.replyTo ? `<span class="chv-q"><b>${esc(chName(m.replyTo.from))}</b>${esc(m.replyTo.text)}</span>` : ''}${m.sticker ? `<span class="chv-stk">${emoSvg(m.sticker, 96)}</span>` : ''}${m.image ? `<img src="${m.image}" alt="Fotka" data-act="chImg" data-mid="${m.id}">` : ''}${m.text ? `<span class="chv-tx">${chLink(m.text)}</span>` : ''}`;
+    h += `<div class="chv-m${mine ? ' mine' : ''}">${group && !mine && lastFrom !== m.from ? `<span class="chv-who">${esc(chName(m.from))}</span>` : ''}<div class="chv-bub${m.image && !m.deleted ? ' pic' : ''}${m.sticker && !m.deleted ? ' stk' : ''}"${m.deleted ? '' : ` data-act="chMenu" data-mid="${m.id}"`}>${body}<span class="chv-meta">${m.edited && !m.deleted ? 'upraveno · ' : ''}${chHm(m.at)}</span></div>${rx ? `<div class="chv-rx">${rx}</div>` : ''}${chMsgActs(m)}</div>`;
     if (m === lastMine) h += `<div class="chv-seen">${esc(chStatus(t, m))}</div>`;
     lastFrom = m.from;
   }
@@ -3145,7 +3376,7 @@ function chBar() {
   const b = $('#chBar'); if (!b) return;
   let h = '';
   if (CH.edit) h += `<div class="chv-bar"><span>✎ Upravuješ zprávu</span><button data-act="chCancel" aria-label="Zrušit">✕</button></div>`;
-  else if (CH.reply) h += `<div class="chv-bar"><span>↩ <b>${esc(chName(CH.reply.from))}:</b> ${esc(CH.reply.text || '📷 Fotka')}</span><button data-act="chCancel" aria-label="Zrušit odpověď">✕</button></div>`;
+  else if (CH.reply) h += `<div class="chv-bar"><span>↩ <b>${esc(chName(CH.reply.from))}:</b> ${esc(CH.reply.text || (CH.reply.sticker ? 'Samolepka' : '📷 Fotka'))}</span><button data-act="chCancel" aria-label="Zrušit odpověď">✕</button></div>`;
   if (CH.img) h += `<div class="chv-stage"><img src="${CH.img}" alt=""><span>Fotka připravená – můžeš připsat text</span><button data-act="chUnImg" aria-label="Odebrat fotku">✕</button></div>`;
   b.innerHTML = h;
   const ta = $('#chText'); if (ta) ta.placeholder = CH.img ? 'Text k fotce (nepovinné)' : 'Zpráva';
@@ -3153,7 +3384,7 @@ function chBar() {
 function chMenu(mid) {
   const m = CH.msgs.find(x => x.id === mid); if (!m) return;
   const mine = m.from === CH.me;
-  openSheet(`<div class="chrx-pick">${RX.map(([k, e]) => `<button data-act="chRx" data-mid="${mid}" data-k="${k}" data-close="1" class="${(m.rx?.[k] || []).includes(CH.me) ? 'my' : ''}">${e}</button>`).join('')}</div>
+  openSheet(`<div class="emo-pick">${emoGrid('chRx', mid, Object.keys(m.rx || {}).filter(k => (m.rx[k] || []).includes(CH.me)))}</div>
     <div class="stack" style="gap:6px;margin-top:12px">
       <button class="btn" data-act="chReply" data-mid="${mid}">↩ Odpovědět</button>
       ${m.text ? `<button class="btn" data-act="chCopy" data-mid="${mid}">⧉ Kopírovat text</button>` : ''}
@@ -3179,9 +3410,19 @@ function chAct(a, el) {
     case 'chRx': if (chAs()) break; chReact(mid, el.dataset.k); if (el.dataset.close) closeSheet(); break;
     case 'chReply': if (m) { CH.reply = m; CH.edit = null; closeSheet(); chBar(); $('#chText').focus(); } break;
     case 'chCopy': if (m) { navigator.clipboard?.writeText(m.text).then(() => toast('Zkopírováno'), () => {}); closeSheet(); } break;
-    case 'chEdit': if (m) { CH.edit = m; CH.reply = null; CH.img = null; closeSheet(); const ta = $('#chText'); ta.value = m.text; chGrow(ta); chBar(); ta.focus(); } break;
+    case 'chEdit': swClose(); if (m) { CH.edit = m; CH.reply = null; CH.img = null; closeSheet(); const ta = $('#chText'); ta.value = m.text; chGrow(ta); chBar(); ta.focus(); } break;
     case 'chDel': openSheet(`<h3>Smazat zprávu?</h3><p class="muted small" style="margin:6px 0 14px">U ostatních se místo ní zobrazí „Zpráva byla smazána“.</p><div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn danger" data-act="chDelYes" data-mid="${mid}">Smazat</button></div>`); break;
     case 'chDelYes': chDelete(mid); closeSheet(); break;
+    case 'chStkPick': openSheet(`<h3>Samolepky</h3><p class="muted small" style="margin:2px 0 4px">Klepnutím pošleš samolepku do chatu.</p>${emoGrid('chStk')}`); break;
+    case 'chStk': chSendSticker(el.dataset.k); break;
+    case 'chMute': { const tid = el.dataset.tid; chPrefSave(P => { if (P.muted[tid]) delete P.muted[tid]; else P.muted[tid] = true; }); toast(chMuted(tid) ? 'Chat ztlumen – bez notifikací' : 'Notifikace zapnuté'); break; }
+    case 'chPinT': { const tid = el.dataset.tid; chPrefSave(P => { if (P.pinned[tid]) delete P.pinned[tid]; else P.pinned[tid] = Date.now(); }); break; }
+    case 'chHide': openSheet(`<h3>Smazat konverzaci?</h3><p class="muted small" style="margin:6px 0 14px">Zmizí jen u tebe. Když přijde nová zpráva, objeví se znovu.</p><div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn danger" data-act="chHideYes" data-tid="${esc(el.dataset.tid)}">Smazat</button></div>`); break;
+    case 'chHideYes': { const tid = el.dataset.tid; closeSheet(); chPrefSave(P => { P.hidden[tid] = Date.now(); delete P.pinned[tid]; }); break; }
+    case 'chPinM': swClose(); chPinMsg(mid); break;
+    case 'chFwd': swClose(); chFwdPick(mid); break;
+    case 'chFwdTo': chFwdTo(el.dataset.tid, el.dataset.peer); break;
+    case 'chGoPin': { const b = document.querySelector(`.chv-bub[data-mid="${CSS.escape(el.dataset.mid)}"]`); if (b) { b.scrollIntoView({ block: 'center', behavior: 'smooth' }); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 1400); } else toast('Zpráva je starší, než co je načtené'); break; }
     case 'chImg': if (m?.image) { const o = document.createElement('div'); o.className = 'chimgv'; o.innerHTML = `<img src="${m.image}" alt="Fotka">`; o.onclick = () => o.remove(); document.body.appendChild(o); } break;
     default: return false;
   }
