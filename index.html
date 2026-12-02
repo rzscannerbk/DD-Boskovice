@@ -389,8 +389,11 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.25';
+const VERSION = '2.26';
 const CHANGELOG = [
+  { v: '2.26', date: '2. 12. 2026', items: [
+    'Oprava: rozpis týmu jde posouvat do strany přes celý měsíc'
+  ]},
   { v: '2.25', date: '2. 12. 2026', items: [
     'Správce: režim „Jen správce“ (v Zobrazit jako) – bez vychovatele, místo Mých směn rozpis celého týmu na měsíc'
   ]},
@@ -1528,7 +1531,7 @@ function mountMonthSwipe() {
     body.style.opacity = x ? Math.max(.35, 1 - Math.abs(x) / W() * .9) : '';
   };
   if (MSW_IN) { const d = MSW_IN; MSW_IN = 0; setT(d * W() * .6, false); void body.offsetWidth; setT(0, true); }
-  body.ontouchstart = e => { if (busy || e.touches.length > 1) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; axis = null; };
+  body.ontouchstart = e => { if (busy || e.touches.length > 1) return; if (e.target.closest('.teamwrap')) { axis = 'y'; sx = -1e9; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; axis = null; };
   body.addEventListener('touchmove', e => {
     if (busy || e.touches.length > 1) return;
     const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
