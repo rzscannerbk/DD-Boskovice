@@ -351,6 +351,7 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
 .tk-st.open{background:color-mix(in srgb,var(--amber) 15%,transparent);color:var(--amber)}
 .tk-st.no{background:#3A2326;color:#FF9A9A}
 .tk-row{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}.tk-row .btn{min-height:52px;font-weight:800;font-size:16px;border-radius:16px}
+.fondbtn{border:0;background:var(--card2);color:var(--muted);font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border-radius:10px}.fondbtn small{font-weight:600;opacity:.8}
 </style>
 </head>
 <body>
@@ -374,8 +375,13 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.20';
+const VERSION = '2.21';
 const CHANGELOG = [
+  { v: '2.21', date: '2. 12. 2026', items: [
+    'Import z Excelu: přeskočí staré listy jiného měsíce, načte fond (Fond pr. doby, např. 168), poznámky (Tesco, FKSP, DN…), časy s čárkou i noční 21.00-09.00',
+    'Při importu se znovu promítnou schválené výměny z aplikace',
+    'Správce může fond upravit klepnutím na „Fond“ ve Výkazu za měsíc; svátky se ukazují zvlášť'
+  ]},
   { v: '2.20', date: '2. 12. 2026', items: [
     'Spodní záložka Výměny přejmenována na Akce',
     'Výměny: nový blok „Moje akce“ – nadcházející akce, které jsem založil(a) nebo u nich mám doprovod, i se stavem doprovodu'
@@ -581,11 +587,13 @@ function holidays(y) {
 const isHoliday = (y, m, d) => holidays(y).has(`${m + 1}-${d}`);
 
 function parseTime(t) {
-  const m = String(t || '').match(/(\d{1,2})[.:](\d{2})\s*[-–]\s*(\d{1,2})[.:](\d{2})/);
+  const m = String(t || '').match(/(\d{1,2})[.:,](\d{2})\s*[-–]\s*(\d{1,2})[.:,](\d{2})/);
   if (!m) return null;
-  return [ +m[1] + +m[2] / 60, +m[3] + +m[4] / 60 ];
+  const a = +m[1] + +m[2] / 60; let b = +m[3] + +m[4] / 60;
+  if (b <= a) b += 24; // noční přes půlnoc (21.00-09.00)
+  return [a, b];
 }
-const fmtTime = t => { const m = String(t || '').match(/(\d{1,2})[.:](\d{2})\s*[-–]\s*(\d{1,2})[.:](\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]} – ${m[3].padStart(2, '0')}:${m[4]}` : ''; };
+const fmtTime = t => { const m = String(t || '').match(/(\d{1,2})[.:,](\d{2})\s*[-–]\s*(\d{1,2})[.:,](\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]} – ${m[3].padStart(2, '0')}:${m[4]}` : ''; };
 const isShift = e => !!e && (!!parseTime(e.time) || num(e.pvvc) > 0);
 function kindOf(e) {
   if (!e) return null;
@@ -1401,7 +1409,7 @@ function renderMonth() {
     <div class="grid">${cells}</div>
     <div class="legend"><span><i style="background:var(--blue)"></i>O odpolední</span><span><i style="background:var(--amber)"></i>V celodenní</span><span><i style="background:var(--violet)"></i>S související</span><span><i style="background:var(--pink)"></i>N náhrada</span></div>
     <section class="card stack">
-      <div class="row" style="justify-content:space-between;align-items:baseline"><h2>Výkaz za měsíc</h2><span class="muted" style="font-size:13px">Fond ${fond}${hol && !fondMonth ? ' + ' + hol * 8 : ''} h</span></div>
+      <div class="row" style="justify-content:space-between;align-items:baseline"><h2>Výkaz za měsíc</h2>${isAdmin() ? `<button class="fondbtn" data-act="editFond" data-id="${id}">Fond ${fond} h${hol ? ` <small>+ ${hol * 8} svátky</small>` : ''} ✎</button>` : `<span class="muted" style="font-size:13px">Fond ${fond} h${hol ? ` + ${hol * 8} svátky` : ''}</span>`}</div>
       <div class="stackbar"><div style="width:${pct(pv)}%;background:var(--blue)"></div><div style="width:${pct(ps)}%;background:var(--violet)"></div><div style="width:${pct(na)}%;background:var(--pink)"></div></div>
       <div class="g3"><div><div class="k">Přímá (PVVČ)</div><div class="v">${fmtH(pv)} h</div></div><div><div class="k">Související</div><div class="v">${fmtH(ps)} h</div></div><div><div class="k">Náhrady</div><div class="v">${fmtH(na)} h</div></div></div>
       <div class="sumline"><span>Celkem <b>${fmtH(total)} / ${fond} h</b></span><span style="font-weight:700;color:${over > 0 ? 'var(--amber)' : over < 0 ? 'var(--pink)' : 'var(--green)'}">${over > 0 ? 'Přesčasy ' + fmtH(over) + ' h' : over < 0 ? 'Chybí ' + fmtH(-over) + ' h' : 'Přesčasy 0 h'}</span></div>
@@ -1939,13 +1947,21 @@ function parseSheet(sh) {
       const tv = at(r, col.time), bv = at(r, col.brk);
       const e = { time: '', pvvc: num(at(r, col.pvvc)), ps: num(at(r, col.ps)), nahr: num(at(r, col.nahr)), byt: 0, note: '' };
       const tstr = tv == null ? '' : String(tv).trim();
-      const tm = tstr.match(/(\d{1,2})[.:](\d{2})\s*[-–]\s*(\d{1,2})[.:](\d{2})/);
+      const tm = tstr.match(/(\d{1,2})[.:,](\d{2})\s*[-–]\s*(\d{1,2})[.:,](\d{2})/);
       if (tm) e.time = `${tm[1].padStart(2, '0')}.${tm[2]}-${tm[3].padStart(2, '0')}.${tm[4]}`; else if (tstr) e.note = tstr;
-      if (bv != null && String(bv).trim().toLowerCase() === 'x') e.note = e.note ? e.note + ' ×' : 'x';
+      const bs = bv == null ? '' : String(bv).trim();
+      if (bs.toLowerCase() === 'x') e.note = e.note ? e.note + ' ×' : 'x';
+      else if (bs && !/^\d+([.,]\d+)?$/.test(bs)) e.note = e.note ? e.note + ' · ' + bs : bs; // Tesco, DN Brno, FKSP, přes.…
       const bt = parseInt(String(at(r, col.byt) ?? '').replace(/\D/g, ''), 10); if (bt >= 1 && bt <= 5) e.byt = bt;
       if (e.time || e.pvvc || e.ps || e.nahr || e.note) days[dv] = e;
     }
-    blocks.push({ name: f.name, p: f.p, dc, days });
+    // fond pracovní doby: řádek „Fond pr.doby: 168+16“ → 168 (+16 jsou svátky; řádek „Fond“ je jen součet hodin)
+    let fond = 0;
+    for (let r = hr + 25; r <= hr + 45 && !fond; r++) {
+      const lv = at(r, dc); if (typeof lv !== 'string' || !/^fond\s*pr/.test(norm(lv))) continue;
+      for (let c = dc + 1; c <= dc + 6; c++) { const m = String(at(r, c) ?? '').match(/(\d+(?:[.,]\d+)?)/); if (m) { fond = num(m[1]); break; } }
+    }
+    blocks.push({ name: f.name, p: f.p, dc, days, fond });
   }
   return { month, blocks };
 }
@@ -1958,16 +1974,30 @@ async function handleXlsx(file) {
     toast(e.message === 'XLS' ? 'Starý formát .xls – v Excelu ulož jako .xlsx' : 'Soubor se nepodařilo přečíst');
     return;
   }
-  const parsed = sheets.map(s => ({ sheet: s.name, ...parseSheet(s) })).filter(s => s.blocks.length);
-  if (!parsed.length) { toast('V souboru jsem nenašel žádný rozpis'); return; }
-  const mo = parsed.find(p => p.month != null)?.month ?? UI.m;
+  const all = sheets.map(s => ({ sheet: s.name, ...parseSheet(s) })).filter(s => s.blocks.length);
+  if (!all.length) { toast('V souboru jsem nenašel žádný rozpis'); return; }
+  // měsíc: z názvu souboru („12. Prosinec 2026…“), jinak nejčastější měsíc v listech
+  const fn = norm(file.name);
+  let mo = MONTHS.map(norm).findIndex(x => fn.includes(x));
+  if (mo < 0) { const n = +(fn.match(/^(\d{1,2})\./) || [])[1]; if (n >= 1 && n <= 12) mo = n - 1; }
+  if (mo < 0) { const cnt = {}; all.forEach(p => { if (p.month != null) cnt[p.month] = (cnt[p.month] || 0) + p.blocks.length; }); mo = +(Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || [UI.m])[0]; }
+  // listy s jiným měsícem (staré šablony „x“, „y“) přeskočit; každého člověka brát jen jednou
+  const parsed = [], skipped = [], seen = new Set();
+  for (const p of all) {
+    if (p.month != null && p.month !== mo) { skipped.push(`„${p.sheet}“ (${MONTHS[p.month]})`); continue; }
+    p.blocks = p.blocks.filter(b => { const k = b.p ? b.p.id : norm(b.name); if (seen.has(k)) return false; seen.add(k); return true; });
+    if (p.blocks.length) parsed.push(p);
+  }
+  if (!parsed.length) { toast('V souboru jsem nenašel rozpis pro ' + MONTHS[mo]); return; }
   const yr = (file.name.match(/20\d\d/) || [])[0] || UI.y;
   pendingImport = parsed;
-  const lines = parsed.map(s => `List „${s.sheet}“: ` + s.blocks.map(b => `${b.name}${b.p ? '' : ' (nový)'} ${Object.keys(b.days).length} dní`).join(', '));
+  const lines = parsed.map(s => `List „${s.sheet}“: ` + s.blocks.map(b => `${b.name}${b.p ? '' : ' (nový)'} ${Object.keys(b.days).length} dní${b.fond ? ', fond ' + b.fond + ' h' : ''}`).join(', '));
+  if (skipped.length) lines.push('Přeskočeno (jiný měsíc): ' + skipped.join(', '));
   openSheet(`<h3>Import z Excelu</h3><p class="muted small" style="margin:4px 0 10px">${esc(file.name)}</p>
     <div class="field"><label for="impMonth">Měsíc rozpisu</label><input id="impMonth" type="month" value="${yr}-${String(mo + 1).padStart(2, '0')}"></div>
     <div class="report">${esc(lines.join('\n'))}</div>
-    <p class="muted small">Import přepíše rozpis těchto lidí ve vybraném měsíci. Noví lidé se přidají jako střídající se.</p>
+    <label class="row" style="gap:10px;margin:4px 0 10px;font-size:14px"><input type="checkbox" id="impKeepSw" checked style="width:20px;height:20px"> Zachovat schválené výměny z aplikace</label>
+    <p class="muted small">Import přepíše rozpis i fond těchto lidí ve vybraném měsíci. Noví lidé se přidají jako střídající se.</p>
     <div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn primary" data-act="doImport">Importovat</button></div>`);
 }
 function doImport() {
@@ -1979,9 +2009,13 @@ function doImport() {
     let p = b.p;
     if (!p) { p = { id: slug(b.name), name: b.name, byt: 0, fond: 160 }; if (!person(p.id)) S.staff.push(p); else p = person(p.id); }
     S.entries[k][p.id] = b.days; people++; days += Object.keys(b.days).length;
+    if (b.fond > 0) { S.fonds[k] ??= {}; S.fonds[k][p.id] = b.fond; }
   }
+  // schválené výměny z aplikace znovu promítnout (Excel je obvykle nemá)
+  let sw = 0, swBad = 0;
+  if ($('#impKeepSw')?.checked) for (const x of (S.swaps || []).filter(x => x.status === 'approved' && [x.fromDate, x.toDate].some(d => d && d.startsWith(k)))) { if (!applySwap(x)) sw++; else swBad++; }
   save(); pendingImport = null; UI.y = y; UI.m = m - 1; closeSheet(); render();
-  toast(`Importováno: ${people} lidí, ${days} dní`);
+  toast(`Importováno: ${people} lidí, ${days} dní${sw ? ` · výměny promítnuty: ${sw}` : ''}${swBad ? ` · ${swBad} výměna nesedí s Excelem` : ''}`);
 }
 
 /* ---------- záloha ---------- */
@@ -2416,6 +2450,8 @@ document.addEventListener('click', ev => {
     }
     case 'takeEvent': takeEvent(); break;
     case 'skipEvent': skipEvent(); break;
+    case 'editFond': { const id = el.dataset.id, k = ymKey(UI.y, UI.m); openSheet(`<h3>Fond – ${esc(person(id)?.name || '')}</h3><p class="muted small" style="margin:4px 0 12px">${MONTHS[UI.m]} ${UI.y} · kolik hodin má odpracovat (bez svátků)</p><div class="field"><input id="fondVal" type="number" inputmode="decimal" step="0.5" value="${fondOf(id, UI.y, UI.m)}"></div><div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn primary" data-act="saveFond" data-id="${id}">Uložit</button></div>`); break; }
+    case 'saveFond': { const v = num($('#fondVal').value), k = ymKey(UI.y, UI.m); if (v > 0) { S.fonds[k] ??= {}; S.fonds[k][el.dataset.id] = v; save(); } closeSheet(); render(); break; }
     case 'delEventAsk': { const id = $('#sheetRoot .sheet')?.dataset.ev; openSheet(`<h3>Smazat akci?</h3><p class="muted small" style="margin:6px 0 14px">Akce zmizí všem včetně doprovodu. Nejde to vrátit.</p><div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn danger" data-act="delEvent">Smazat</button></div>`, sh => { sh.dataset.ev = id; }); break; }
     case 'editEventAdmin': { const id = $('#sheetRoot .sheet')?.dataset.ev; closeSheet(); openEventForm(id, { edit: true }); break; }
     case 'avMenu': avMenu(el.dataset.id); break;
