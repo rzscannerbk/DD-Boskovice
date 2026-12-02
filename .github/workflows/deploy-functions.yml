@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Instalace závislostí
         run: cd functions && npm install --no-audit --no-fund
       - name: Nasadit Cloud Functions
@@ -20,5 +20,5 @@ jobs:
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx -y firebase-tools@13 deploy --only functions --project dd-boskovice-31bf7 --non-interactive --force
+          npx -y firebase-tools@14 deploy --only functions --project dd-boskovice-31bf7 --non-interactive --force
           rm -f "$RUNNER_TEMP/sa.json"
