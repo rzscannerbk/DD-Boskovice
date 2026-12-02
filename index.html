@@ -406,8 +406,13 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.33';
+const VERSION = '2.34';
 const CHANGELOG = [
+  { v: '2.34', date: '2. 12. 2026', items: [
+    'Návrh rozpisu: služba vždy 7+3, v pondělí (porada od 9:00) 7+5, kdo v pondělí neslouží, má 0+4',
+    'Zbytek do fondu: dovolená v blocích po 4 dnech a jen pár hodin nepřímé práce (2–4 h), nikdy celý 8hodinový den',
+    'Petrášová: každou středu kroužek od 16:30 – 4 h nepřímé, ten den bez služby'
+  ]},
   { v: '2.33', date: '2. 12. 2026', items: [
     'Import požadavků na volno a dovolenou z Wordu (tabulka den × vychovatel, všechny měsíce najednou)',
     'Návrh rozpisu: nejvýš 3 služby za sebou (hlídá i přelom měsíce)',
@@ -1876,6 +1881,9 @@ const VT = { prani: { l: 'Přání volna', s: 'PŘÁNÍ', c: 'var(--blue)' }, nu
 const PLAN_START = { 1: '12.30', 2: '11.30', 3: '12.00', 4: '12.30', 5: '11.30' };
 const PLAN_END = { '11.30': '21.00', '12.00': '21.30', '12.30': '22.00' };
 const PLAN_KEY = 'ddPlanDraft';
+// pravidelná nepřímá práce (den v týdnu 0 = Po): v ten den bez služby, zapíše se 0+PS s poznámkou
+const RECUR = [{ staff: 'petrasova', dow: 2, ps: 4, note: 'kroužek 16.30' }];
+const recurOn = (id, y, m, d) => !isHoliday(y, m, d) && RECUR.find(r => r.staff === id && r.dow === dowIdx(y, m, d)) || null;
 // měsíc, na který se teď sbírá volno (uzávěrka 15. předchozího měsíce)
 function volTarget() { const t = new Date(); let m = t.getMonth() + (t.getDate() <= 15 ? 1 : 2), y = t.getFullYear(); y += Math.floor(m / 12); m %= 12; return { y, m }; }
 const volDeadline = (y, m) => new Date(y, m - 1, 15, 23, 59, 59);
@@ -1928,13 +1936,14 @@ function planGen(y, m, over = {}, seed = 0) {
   for (let d = 1; d <= n; d++) A[d] = {};
   const MAXRUN = 3; // nejvýš 3 služby za sebou
   const auto = {}; // dopočtená dovolená { id: { d: true } }
-  const t = (id, d) => auto[id]?.[d] ? 'dov' : volT(y, m, id, d), hard = (id, d) => ['nutne', 'dov'].includes(t(id, d)), wish = (id, d) => t(id, d) === 'prani';
+  const t = (id, d) => auto[id]?.[d] ? 'dov' : volT(y, m, id, d), hard = (id, d) => ['nutne', 'dov'].includes(t(id, d)) || !!recurOn(id, y, m, d), wish = (id, d) => t(id, d) === 'prani';
   const works = (id, d) => d >= 1 && d <= n && Object.values(A[d]).includes(id);
   // sousední dny mimo měsíc podle uloženého rozpisu (přelom měsíce)
   const worksX = (id, d) => { if (d >= 1 && d <= n) return works(id, d); if (d < 1 - 6 || d > n + 6) return false; const dt = new Date(y, m, d); return isShift(getE(id, dt.getFullYear(), dt.getMonth(), dt.getDate())); };
   const runAround = (id, d0, d1) => { let k = d1 - d0 + 1; for (let x = d0 - 1; worksX(id, x); x--) k++; for (let x = d1 + 1; worksX(id, x); x++) k++; return k; };
   const streak = (id, d) => runAround(id, d, d) - 1;
-  const sh = d => free(d) ? 12 : 10;
+  const isMon = d => dowIdx(y, m, d) === 0 && !free(d); // porada v pondělí od 9:00
+  const sh = d => free(d) ? 12 : isMon(d) ? 12 : 10;
   const place = (id, d, b) => { A[d][b] = id; hours[id] += sh(d); };
   const ok = (id, d) => !hard(id, d) && !works(id, d) && streak(id, d) < MAXRUN;
   const ratio = id => hours[id] / (fond[id] || 1), overF = (id, d) => hours[id] + sh(d) > fond[id] ? 1 : 0;
@@ -1946,7 +1955,8 @@ function planGen(y, m, over = {}, seed = 0) {
     const cap0 = {}; all.forEach(id => cap0[id] = Math.max(0, fond[id] - reqDov(id)));
     const sumC = Object.values(cap0).reduce((a, b) => a + b, 0) || 1;
     let pool = 0; const spare = {};
-    for (const id of all) { const tH = totH * cap0[id] / sumC, absorb = 2 * (tH * wdH / totH) / 10; spare[id] = Math.max(0, (cap0[id] - tH - absorb) / fdDay(id) - 2); pool += spare[id]; }
+    let mons = 0; for (let d = 1; d <= n; d++) if (isMon(d)) mons++;
+    for (const id of all) { const tH = totH * cap0[id] / sumC, monPS = 4 * mons * (1 - tH / (fond[id] || 1) * .5); spare[id] = Math.max(0, (cap0[id] - tH - monPS - 8) / fdDay(id)); pool += spare[id]; }
     const hist = id => { let k = 0; for (let back = 1; back <= 3; back++) { const dt = new Date(y, m - back, 1); const ee = S.entries[ymKey(dt.getFullYear(), dt.getMonth())]?.[id] || {}; for (const e of Object.values(ee)) if (e?.auto && num(e.nahr)) k++; } return k; };
     const reqDays = id => { let k = 0; for (let d = 1; d <= n; d++) if (volT(y, m, id, d) === 'dov' && !free(d)) k++; return k; };
     let blocks = Math.floor(pool / 4);
@@ -1957,7 +1967,7 @@ function planGen(y, m, over = {}, seed = 0) {
       if (blocks <= 0) break;
       let best = null;
       for (let d = 1; d + 3 <= n; d++) {
-        const ds = [d, d + 1, d + 2, d + 3]; if (ds.some(x => free(x) || volT(y, m, id, x))) continue;
+        const ds = [d, d + 1, d + 2, d + 3]; if (ds.some(x => free(x) || volT(y, m, id, x) || recurOn(id, y, m, x))) continue;
         const wk = Math.floor((d + ((new Date(y, m, 1).getDay() + 6) % 7)) / 7);
         const score = ds.reduce((a, x) => a + absentOn(x), 0) * 2 + (usedWeeks[wk] || 0) * 3 + rk(id + d);
         if (!best || score < best.score) best = { ds, score, wk };
@@ -2092,25 +2102,41 @@ function planBuild(y, m, A, fond, conflicts, auto = {}) {
   for (let d = 1; d <= n; d++) for (const b in A[d]) {
     const id = A[d][b]; if (!E[id]) continue; const p = person(id), f = free(d);
     const st = f ? '09.00' : PLAN_START[b], en = f ? '21.00' : PLAN_END[st];
-    E[id][d] = { time: `${st}-${en}`, pvvc: f ? 12 : 7, ps: f ? 0 : 3, nahr: 0, byt: +b !== p.byt ? +b : 0, note: '' };
+    const mon = !f && dowIdx(y, m, d) === 0;
+    E[id][d] = { time: `${st}-${en}`, pvvc: f ? 12 : 7, ps: f ? 0 : mon ? 5 : 3, nahr: 0, byt: +b !== p.byt ? +b : 0, note: '' };
   }
   for (const p of S.staff) for (let d = 1; d <= n; d++) {
     if (E[p.id][d]) continue; const tt = volT(y, m, p.id, d);
     if (auto[p.id]?.[d] && !free(d)) E[p.id][d] = { time: '', pvvc: 0, ps: 0, nahr: fdDay(p.id), byt: 0, note: 'D', auto: true };
     else if (tt === 'dov' && !free(d)) E[p.id][d] = { time: '', pvvc: 0, ps: 0, nahr: fdDay(p.id), byt: 0, note: 'D' };
     else if (tt) E[p.id][d] = { time: '', pvvc: 0, ps: 0, nahr: 0, byt: 0, note: 'x' };
+    else if (recurOn(p.id, y, m, d)) { const r = recurOn(p.id, y, m, d); E[p.id][d] = { time: '', pvvc: 0, ps: r.ps, nahr: 0, byt: 0, note: r.note, fix: true }; }
+    else if (!free(d) && dowIdx(y, m, d) === 0) E[p.id][d] = { time: '', pvvc: 0, ps: 4, nahr: 0, byt: 0, note: '' }; // porada
   }
   const over = [];
   for (const p of S.staff) {
     const id = p.id, X = E[id]; let miss = fond[id] - Object.values(X).reduce((s, e) => s + hoursOf(e), 0);
-    for (let d = 1; d <= n && miss > 0; d++) if (X[d]?.time && !free(d)) { const a = Math.min(2, miss); X[d].ps += a; miss -= a; }
+    // velký zbytek → další blok dovolené (4 všední dny po sobě bez služby)
+    const fdB = fdDay(id);
+    while (miss >= 4 * fdB - 0.01) {
+      let blk = null;
+      for (let d = 1; d + 3 <= n && !blk; d++) { const ds = [d, d + 1, d + 2, d + 3]; if (ds.every(x => !X[x] && !free(x) && !volT(y, m, id, x))) blk = ds; }
+      if (!blk) break;
+      blk.forEach(x => { X[x] = { time: '', pvvc: 0, ps: 0, nahr: fdB, byt: 0, note: 'D', auto: true }; }); miss -= 4 * fdB;
+    }
+    // zbytek do fondu = nepřímá práce (PS) po 2–4 h ve dny bez služby, rozložená po měsíci; nikdy celých 8 h
     const cand = []; for (let d = 1; d <= n; d++) if (!X[d] && !free(d)) cand.push(d);
-    const spread = k => { const out = []; if (k <= 0 || !cand.length) return out; const step = cand.length / k; for (let i = 0; i < k; i++) { const d = cand[Math.min(cand.length - 1, Math.floor(i * step + step / 2))]; if (!out.includes(d)) out.push(d); } for (const d of cand) { if (out.length >= k) break; if (!out.includes(d)) out.push(d); } return out.sort((a, b) => a - b); };
-    // zbytek fondu = dny PS (práce související) rozložené po měsíci; dovolená jen v blocích po 4 dnech výše
-    const fd = fdDay(id), pick = spread(Math.ceil(Math.max(0, miss) / fd));
-    for (const d of pick) { if (miss <= 0) break; if (X[d]) continue; const a = Math.min(fd, miss); X[d] = { time: '', pvvc: 0, ps: a, nahr: 0, byt: 0, note: '' }; miss -= a; }
-    for (const d of cand) { if (miss <= 0) break; if (X[d]) continue; const a = Math.min(fd, miss); X[d] = { time: '', pvvc: 0, ps: a, nahr: 0, byt: 0, note: '' }; miss -= a; }
-    for (let d = n; d >= 1 && miss < 0; d--) if (X[d]?.time && X[d].ps > 0) { const a = Math.min(X[d].ps, -miss); X[d].ps -= a; miss += a; }
+    if (miss > 0 && cand.length) {
+      const k = Math.min(cand.length, Math.max(1, Math.ceil(miss / 4))), step = cand.length / k, pick = [];
+      for (let i = 0; i < k; i++) { const d = cand[Math.min(cand.length - 1, Math.floor(i * step + step / 2))]; if (!pick.includes(d)) pick.push(d); }
+      for (const d of cand) { if (pick.length >= k) break; if (!pick.includes(d)) pick.push(d); }
+      pick.sort((a, b) => a - b);
+      const per = Math.min(4, Math.max(2, Math.ceil(miss / pick.length)));
+      for (const d of pick) { if (miss <= 0) break; const a = Math.min(per, miss); X[d] = { time: '', pvvc: 0, ps: a, nahr: 0, byt: 0, note: '' }; miss -= a; }
+    }
+    // nad fond: ubrat nejdřív nepřímou ve dny bez služby, pak pondělní poradu nesloužících
+    for (let d = n; d >= 1 && miss < 0; d--) if (X[d] && !X[d].time && !X[d].fix && !num(X[d].nahr) && num(X[d].ps) > 0 && dowIdx(y, m, d) !== 0) { const a = Math.min(X[d].ps, -miss); X[d].ps -= a; miss += a; if (!X[d].ps) delete X[d]; }
+    for (let d = n; d >= 1 && miss < 0; d--) if (X[d] && !X[d].time && !X[d].fix && num(X[d].ps) > 0) { const a = Math.min(X[d].ps, -miss); X[d].ps -= a; miss += a; if (!X[d].ps) delete X[d]; }
     hours[id] = Math.round((fond[id] - miss) * 10) / 10;
     if (Math.abs(miss) > 0.01) over.push({ id, diff: -miss });
   }
@@ -2323,7 +2349,7 @@ async function xlsxBuild(y, m, E, fond = {}) {
         const e = p && d <= n ? E[p.id]?.[d] : null; if (!e) continue;
         const put = (o, v) => Object.assign(set.get((b.day + o) + ':' + r), typeof v === 'number' ? { v } : { str: v });
         if (e.time) put(1, e.time);
-        if (e.note === 'x') put(2, 'x');
+        if (e.note && e.note !== 'D') put(2, e.note);
         if (num(e.pvvc)) put(3, num(e.pvvc)); if (num(e.ps)) put(4, num(e.ps)); if (num(e.nahr)) put(5, num(e.nahr));
         if (e.byt) put(6, `${e.byt}.`);
       }
