@@ -263,12 +263,13 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
 .chavw{position:relative;display:inline-flex;flex:none}.ond{position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:var(--green);border:2.5px solid var(--card)}
 .chon{color:var(--green);font-weight:600}.chon i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:5px;vertical-align:1px}
 .chv-m{position:relative}
-.chv-bub{transition:transform .22s ease;touch-action:pan-y}
-.chv-acts{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity .15s}
+.chv-bub{transition:transform .22s ease;touch-action:pan-y;position:relative;z-index:1}
+.chv-acts{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity .15s;z-index:2}
+.chv-repi{position:absolute;left:0;top:50%;width:34px;height:34px;margin-top:-17px;border-radius:50%;background:var(--card2);color:var(--text);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transform:translateX(-40px) scale(.6);z-index:0}
+.chv-m.rep .chv-repi{background:var(--amber);color:#1C1B20}
 .chv-m.open .chv-acts{opacity:1;pointer-events:auto}
 .chv-acts button{width:46px;height:46px;border-radius:50%;border:0;background:var(--card2);color:var(--text);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .chv-acts button.del{background:var(--red);color:#fff}.chv-acts small{display:none}
-.chv-m.rep .chv-bub{box-shadow:0 0 0 2px var(--amber)}
 .chv-fw{display:block;font-size:12px;opacity:.75;margin-bottom:3px;font-style:italic}
 #chPin:empty{display:none}
 .chv-pin{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:var(--card);padding:8px 14px;text-align:left;color:var(--text)}
@@ -435,8 +436,13 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.37';
+const VERSION = '2.38';
 const CHANGELOG = [
+  { v: '2.38', date: '2. 12. 2026', items: [
+    'Klepnutí na zprávu ukáže jen nabídku emoji',
+    'Swipe doleva: bublina zůstane na místě a ikony akcí jsou hned vedle ní',
+    'Swipe doprava: vyjíždí ikona odpovědi'
+  ]},
   { v: '2.37', date: '2. 12. 2026', items: [
     'Moje směny jsou podbarvené barvou bytu',
     'Chat: pod jménem „naposledy aktivní…“ nebo zelená tečka online',
@@ -3062,7 +3068,7 @@ const CHX = {
 function chMsgActs(m) {
   if (m.deleted || chAs()) return '';
   const mine = m.from === CH.me, pinned = chThread(CH.tid)?.pinned?.mid === m.id;
-  return `<span class="chv-acts">
+  return `<span class="chv-repi">${CHX.reply}</span><span class="chv-acts">
     <button data-act="chFwd" data-mid="${m.id}" aria-label="Přeposlat">${CHX.fwd}<small>Přeposlat</small></button>
     <button data-act="chPinM" data-mid="${m.id}" aria-label="${pinned ? 'Odepnout' : 'Připnout'}">${CHX.pin}<small>${pinned ? 'Odepnout' : 'Připnout'}</small></button>
     ${mine && m.text ? `<button data-act="chEdit" data-mid="${m.id}" aria-label="Upravit">${CHX.edit}<small>Upravit</small></button>` : ''}
@@ -3102,32 +3108,56 @@ async function chFwdTo(tid, peer) {
   b.set(doc(db, 'chats', tid, 'msgs', 'm' + at.toString(36) + Math.random().toString(36).slice(2, 6)), msg);
   try { await b.commit(); toast('Přeposláno'); } catch (e) { console.warn(e); toast('Přeposlání se nepovedlo'); }
 }
-// společný swipe: řádky seznamu (doleva = akce) a bubliny (doprava = odpověď, doleva = akce)
+// společný swipe: řádky seznamu (doleva = akce) a bubliny (doprava = odpověď s vyjíždějící ikonou, doleva = akce vedle bubliny)
 const SW = { el: null, x0: 0, y0: 0, dx: 0, axis: null, base: 0, open: null, kind: null, suppress: false };
-function swClose(except) { document.querySelectorAll('.sw.open, .chv-m.open').forEach(r => { if (r === except) return; r.classList.remove('open'); const fg = r.querySelector('.sw-fg') || r.querySelector('.chv-bub'); if (fg) fg.style.transform = ''; }); if (!except) SW.open = null; }
+function swClose(except) {
+  document.querySelectorAll('.sw.open, .chv-m.open').forEach(r => { if (r === except) return; r.classList.remove('open'); const fg = r.querySelector('.sw-fg') || r.querySelector('.chv-bub'); if (fg) fg.style.transform = ''; });
+  if (!except) SW.open = null;
+}
+// geometrie bubliny: o kolik ji posunout, aby se vedle ní vešly ikony
+function swGeo(row, fg) {
+  const acts = row.querySelector('.chv-acts'), need = (acts?.offsetWidth || 0) + 10;
+  const bl = fg.offsetLeft, bw = fg.offsetWidth, room = row.clientWidth - (bl + bw);
+  return { acts, need, bl, bw, shift: Math.max(0, need - room), mid: fg.offsetTop + fg.offsetHeight / 2 };
+}
 document.addEventListener('touchstart', e => {
   const fg = e.target.closest('.sw-fg, .chv-bub'); if (!fg || e.touches.length > 1) { if (!e.target.closest('.sw-acts, .chv-acts')) swClose(); return; }
   const row = fg.closest('.sw, .chv-m'); if (!row) return;
   if (fg.classList.contains('chv-bub') && (!row.querySelector('.chv-acts') || chAs())) { SW.el = null; return; }
   if (SW.open && SW.open !== row) swClose();
   SW.el = row; SW.fg = fg; SW.kind = row.classList.contains('sw') ? 'row' : 'msg'; SW.x0 = e.touches[0].clientX; SW.y0 = e.touches[0].clientY; SW.dx = 0; SW.axis = null;
-  SW.w = (row.querySelector('.sw-acts, .chv-acts')?.offsetWidth || 0) + 8; SW.base = row.classList.contains('open') ? -SW.w : 0; fg.style.transition = 'none';
+  if (SW.kind === 'row') { SW.w = (row.querySelector('.sw-acts')?.offsetWidth || 0) + 8; SW.base = row.classList.contains('open') ? -SW.w : 0; }
+  else { SW.g = swGeo(row, fg); SW.base = row.classList.contains('open') ? -SW.g.shift : 0; SW.rep = row.querySelector('.chv-repi'); if (SW.rep) SW.rep.style.top = SW.g.mid + 'px'; if (SW.g.acts) SW.g.acts.style.top = SW.g.mid + 'px'; }
+  fg.style.transition = 'none';
 }, { passive: true });
 document.addEventListener('touchmove', e => {
   if (!SW.el) return; const dx = e.touches[0].clientX - SW.x0, dy = e.touches[0].clientY - SW.y0;
-  if (!SW.axis) { if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) SW.axis = 'x'; else if (Math.abs(dy) > 8) { SW.axis = 'y'; } }
+  if (!SW.axis) { if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) SW.axis = 'x'; else if (Math.abs(dy) > 8) SW.axis = 'y'; }
   if (SW.axis !== 'x') return;
   if (e.cancelable) e.preventDefault();
-  let x = SW.base + dx; const maxR = SW.kind === 'msg' ? 80 : 0; x = Math.max(-SW.w - 30, Math.min(maxR, x)); SW.dx = x;
-  SW.fg.style.transform = `translateX(${x}px)`;
-  if (SW.kind === 'msg') SW.el.classList.toggle('rep', x > 50);
+  let x = SW.base + dx;
+  if (SW.kind === 'row') x = Math.max(-SW.w - 30, Math.min(0, x));
+  else {
+    const minX = -(SW.g.shift + 40); x = Math.max(minX, Math.min(90, x));
+    if (SW.rep) { const r = Math.max(0, x); SW.rep.style.opacity = Math.min(1, r / 50); SW.rep.style.transform = `translateX(${SW.g.bl + r - 42}px) scale(${0.6 + Math.min(1, r / 50) * 0.4})`; SW.el.classList.toggle('rep', r > 55); }
+  }
+  SW.dx = x; SW.fg.style.transform = `translateX(${x}px)`;
 }, { passive: false });
 document.addEventListener('touchend', () => {
   if (!SW.el) return; const row = SW.el, fg = SW.fg; SW.el = null; fg.style.transition = '';
   if (SW.axis !== 'x') return;
   SW.suppress = true; setTimeout(() => SW.suppress = false, 350);
-  row.classList.remove('rep');
-  if (SW.kind === 'msg' && SW.dx > 50) { fg.style.transform = ''; const mid = fg.dataset.mid; const m = CH.msgs.find(x => x.id === mid); if (m && !chAs()) { CH.reply = m; CH.edit = null; chBar(); $('#chText')?.focus(); } return; }
+  if (SW.kind === 'msg') {
+    if (SW.rep) { SW.rep.style.transition = 'opacity .2s, transform .2s'; SW.rep.style.opacity = 0; SW.rep.style.transform = `translateX(${SW.g.bl - 42}px) scale(.6)`; setTimeout(() => { if (SW.rep) SW.rep.style.transition = ''; }, 220); }
+    const doReply = row.classList.contains('rep'); row.classList.remove('rep');
+    if (doReply) { fg.style.transform = ''; const m = CH.msgs.find(x => x.id === fg.dataset.mid); if (m && !chAs()) { CH.reply = m; CH.edit = null; chBar(); $('#chText')?.focus(); } return; }
+    if (SW.dx < -30) {
+      const g = SW.g; row.classList.add('open'); fg.style.transform = g.shift ? `translateX(${-g.shift}px)` : '';
+      if (g.acts) { g.acts.style.left = (g.bl + g.bw - g.shift + 8) + 'px'; g.acts.style.right = 'auto'; }
+      SW.open = row;
+    } else { row.classList.remove('open'); fg.style.transform = ''; if (SW.open === row) SW.open = null; }
+    return;
+  }
   if (SW.dx < -40) { row.classList.add('open'); fg.style.transform = `translateX(${-SW.w}px)`; SW.open = row; }
   else { row.classList.remove('open'); fg.style.transform = ''; if (SW.open === row) SW.open = null; }
 });
@@ -3384,13 +3414,7 @@ function chBar() {
 function chMenu(mid) {
   const m = CH.msgs.find(x => x.id === mid); if (!m) return;
   const mine = m.from === CH.me;
-  openSheet(`<div class="emo-pick">${emoGrid('chRx', mid, Object.keys(m.rx || {}).filter(k => (m.rx[k] || []).includes(CH.me)))}</div>
-    <div class="stack" style="gap:6px;margin-top:12px">
-      <button class="btn" data-act="chReply" data-mid="${mid}">↩ Odpovědět</button>
-      ${m.text ? `<button class="btn" data-act="chCopy" data-mid="${mid}">⧉ Kopírovat text</button>` : ''}
-      ${mine && m.text ? `<button class="btn" data-act="chEdit" data-mid="${mid}">✎ Upravit</button>` : ''}
-      ${mine ? `<button class="btn danger" data-act="chDel" data-mid="${mid}">🗑 Smazat</button>` : ''}
-    </div>`);
+  openSheet(`<div class="emo-pick">${emoGrid('chRx', mid, Object.keys(m.rx || {}).filter(k => (m.rx[k] || []).includes(CH.me)))}</div>`);
 }
 function chAct(a, el) {
   const mid = el.dataset.mid, m = mid ? CH.msgs.find(x => x.id === mid) : null;
