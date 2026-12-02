@@ -18,13 +18,15 @@ async function staffInfo() {
 }
 
 // pošle data-zprávu všem zařízením vybraných lidí; neplatné tokeny smaže
-async function push(ids, msg) {
+// zařízení správce v náhledu „Zobrazit jako“ (pole as) dostává i notifikace toho, za koho se dívá
+async function push(ids, msg, from) {
   ids = [...new Set(ids.filter(Boolean))];
   if (!ids.length) return;
   const docs = [];
   for (let i = 0; i < ids.length; i += 30) {
-    const q = await db.collection('pushTokens').where('staff', 'in', ids.slice(i, i + 30)).get();
-    docs.push(...q.docs);
+    const part = ids.slice(i, i + 30);
+    const [a, b] = await Promise.all([db.collection('pushTokens').where('staff', 'in', part).get(), db.collection('pushTokens').where('as', 'in', part).get()]);
+    for (const d of [...a.docs, ...b.docs]) if (!docs.some(x => x.id === d.id) && (!from || d.data().staff !== from)) docs.push(d);
   }
   if (!docs.length) return;
   const data = { title: String(msg.title || 'Služby DD'), body: String(msg.body || '').slice(0, 180), url: String(msg.url || '/'), tag: String(msg.tag || '') };
@@ -56,5 +58,5 @@ exports.pushChat = onDocumentCreated('chats/{tid}/msgs/{mid}', async e => {
     to = list.map(p => p.id).filter(id => isShift((ent[id] || {})[String(+d)]));
     title = `Služba ${+d}. ${+mo}. · ${from}`;
   } else return;
-  await push(to.filter(id => id !== m.from), { title, body, url: '/?chat=' + encodeURIComponent(tid), tag: 'c-' + tid });
+  await push(to.filter(id => id !== m.from), { title, body, url: '/?chat=' + encodeURIComponent(tid), tag: 'c-' + tid }, m.from);
 });

@@ -342,6 +342,15 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
 .tk-who{font-size:13px;color:var(--muted);margin:12px 2px 16px;line-height:1.5}.tk-who .ok{color:var(--green)}.tk-who .warn{color:var(--amber);font-weight:700}
 .tk-big{width:100%;font-size:18px;font-weight:800;padding:16px;min-height:56px;border-radius:16px}
 .tk-link{display:block;width:100%;border:0;background:none;color:var(--muted);font-weight:700;font-size:15px;padding:14px;margin-top:2px}.tk-link.small{font-size:13px;padding:6px;text-decoration:underline}
+.escchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.escchip{display:inline-block;line-height:1.35;font-size:12px;font-weight:700;padding:4px 9px;border-radius:10px;background:color-mix(in srgb,var(--violet) 18%,transparent);color:var(--violet)}
+.escchip .bytc{color:var(--bc)}.escchip svg{vertical-align:-2px;margin-right:5px}
+.hero .escchips{margin:8px 0 4px}
+.tk-st{border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;margin-top:10px}
+.tk-st.ok{background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green)}.tk-st.ok b{color:var(--text)}
+.tk-st.open{background:color-mix(in srgb,var(--amber) 15%,transparent);color:var(--amber)}
+.tk-st.no{background:#3A2326;color:#FF9A9A}
+.tk-row{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}.tk-row .btn{min-height:52px;font-weight:800;font-size:16px;border-radius:16px}
 </style>
 </head>
 <body>
@@ -365,8 +374,13 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.15';
+const VERSION = '2.16';
 const CHANGELOG = [
+  { v: '2.16', date: '2. 12. 2026', items: [
+    'Moje směny: vzaté doprovody jsou vidět i ve dny bez služby (fialový řádek „Doprovod“), ve dny služby jako fialový štítek',
+    'Klepnutí na akci otevře přehled (lístek se stavem doprovodu) – úpravy a smazání přes tlačítka',
+    'Správce v náhledu „Zobrazit jako“ dostává na test i push notifikace vybraného vychovatele'
+  ]},
   { v: '2.15', date: '2. 12. 2026', items: [
     'Push notifikace na telefon: výměny, doprovod a zprávy z chatu – zapneš v Profilu → Oznámení a odznak na ikoně'
   ]},
@@ -674,6 +688,22 @@ function openTakeSheet(ev) {
     <button class="tk-link" data-act="skipEvent">Neberu – skrýt</button>
     ${isAdmin() ? '<button class="tk-link small" data-act="editEventAdmin">Upravit akci (správce)</button>' : ''}`, sh => { sh.dataset.ev = ev.id; });
 }
+// přehled existující akce (lístek): stav doprovodu, Upravit / Smazat pro autora a správce
+function openEventCard(ev) {
+  const T = EVT[ev.type] || EVT.jine, [y, m, d] = ev.date.split('-').map(Number);
+  const nm = id => id === 'admin' ? 'Správce' : person(id)?.name || '';
+  const by = ev.by ? nm(ev.by) : '', escN = escortOf(ev), canEdit = ev.by === S.me || isAdmin();
+  const st = ev.status === 'open' ? `<div class="tk-st open">⏳ Hledá se doprovod – čeká, až si ho někdo vezme</div>`
+    : escN ? `<div class="tk-st ok">✓ Doprovod: <b>${esc(escN)}</b>${ev.takenAt ? ` · vzal(a) ${new Date(ev.takenAt).getDate()}. ${new Date(ev.takenAt).getMonth() + 1}. v ${new Date(ev.takenAt).getHours()}:${String(new Date(ev.takenAt).getMinutes()).padStart(2, '0')}` : ''}</div>`
+    : `<div class="tk-st no">Bez doprovodu</div>`;
+  openSheet(`<div class="eb2">${dKey(y, m - 1, d) < todayKey() ? 'Proběhlá akce' : 'Akce'}</div>
+    <div class="tk"><div class="tk-stub" style="background:${T.c}"><small>${DOW_LONG[dowIdx(y, m - 1, d)]}</small><b>${d}</b><small>${MONTHS[m - 1]}</small><div class="tk-t">${esc(ev.time)}</div></div><div class="tk-perf"></div>
+      <div class="tk-main"><h2>${esc(T.l)} · ${esc(ev.child)}</h2><p>${bytHi('Byt ' + ev.byt)}${ev.place ? '<br>' + esc(ev.place) : ''}</p></div></div>
+    ${st}
+    ${ev.note ? `<div class="tk-note"><span>Poznámka</span>${esc(ev.note)}</div>` : ''}
+    <div class="tk-who">${by ? 'Zadal(a) ' + esc(by) : ''}</div>
+    ${canEdit ? `<div class="tk-row"><button class="btn danger" data-act="delEventAsk">Smazat akci</button><button class="btn primary" data-act="editEventAdmin">✎ Upravit</button></div>` : `<button class="btn" style="width:100%" data-act="close">Zavřít</button>`}`, sh => { sh.dataset.ev = ev.id; });
+}
 function skipEvent() {
   const id = $('#sheetRoot .sheet')?.dataset.ev; if (!id) return;
   const h = hiddenEv(); if (!h.includes(id)) h.push(id); try { localStorage.setItem(HID_KEY, JSON.stringify(h)); } catch (e) {}
@@ -683,6 +713,7 @@ function skipEvent() {
 function openEventForm(id, pre = {}) {
   const found = (S.events || []).find(x => x.id === id);
   if (found && found.status === 'open' && found.by !== S.me && !pre.edit) { openTakeSheet(found); return; }
+  if (found && !pre.edit) { openEventCard(found); return; }
   const ev = found || { id: '', type: pre.type || 'zubar', date: pre.date || dKey(now.getFullYear(), now.getMonth(), now.getDate()), time: pre.time || '15:00', child: '', byt: pre.byt || 1, place: '', note: '', with: '__send' };
   const canEdit = !found || found.by === S.me || isAdmin();
   const open = found && found.status === 'open';
@@ -717,7 +748,7 @@ const evLabel = ev => { const [y, m, d] = ev.date.split('-').map(Number); return
 function saveEvent(del) {
   const sh = $('#sheetRoot .sheet'), id = sh.dataset.ev;
   S.events ??= [];
-  if (del) { S.events = S.events.filter(x => x.id !== id); S.notifs = (S.notifs || []).filter(n => n.ref !== id); save(); closeSheet(); render(); toast('Akce smazána'); return; }
+  if (del) { S.events = S.events.filter(x => x.id !== id); save(); closeSheet(); render(); toast('Akce smazána'); return; }
   const v = i => sh.querySelector('#' + i).value.trim();
   const old = S.events.find(x => x.id === id);
   const w = v('evWith');
@@ -813,11 +844,13 @@ async function pushRegister(quiet) {
     const tok = await FB.msg.getToken(FB.msg.messaging, { vapidKey: VAPID, serviceWorkerRegistration: reg });
     if (!tok) return false;
     let last = ''; try { last = localStorage.getItem('ddPushTok') || ''; } catch (e) {}
-    if (last !== tok + '|' + me || !quiet) {
+    // správce v náhledu „Zobrazit jako“ dostává na test i notifikace vybraného člověka
+    const as = me === 'admin' && S.me ? S.me : '', key = tok + '|' + me + '|' + as;
+    if (last !== key || !quiet) {
       const { db, doc, writeBatch } = FB, b = writeBatch(db);
-      b.set(doc(db, 'pushTokens', tok), { staff: me, at: Date.now(), ua: navigator.userAgent.slice(0, 120) });
+      b.set(doc(db, 'pushTokens', tok), { staff: me, as, at: Date.now(), ua: navigator.userAgent.slice(0, 120) });
       await b.commit();
-      try { localStorage.setItem('ddPushTok', tok + '|' + me); } catch (e) {}
+      try { localStorage.setItem('ddPushTok', key); } catch (e) {}
     }
     return true;
   } catch (e) { console.warn('push', e); if (!quiet) toast('Notifikace se nepodařilo zapnout'); return false; }
@@ -1260,10 +1293,13 @@ function renderHome() {
   // nadcházející směny (od zítřka, přes měsíce)
   // minulé (zašedlé) i nadcházející směny, přes měsíce; dnešek je v kartě nahoře
   const up = [], past = []; const t = new Date(now); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() - 121);
-  for (let i = -120; i <= 120; i++) { t.setDate(t.getDate() + 1); if (!i) continue; const y = t.getFullYear(), m = t.getMonth(), d = t.getDate(); const e = getE(p.id, y, m, d); if (kindOf(e) && kindOf(e) !== 'X') (i < 0 ? past : up).push({ y, m, d, e, past: i < 0 }); }
+  // doprovody, které jsem vzal(a) – zobrazí se i ve dny bez služby
+  const escOn = (y, m, d) => (S.events || []).filter(ev => ev.with === p.id && ev.date === dKey(y, m, d)).sort((a, b) => a.time.localeCompare(b.time));
+  for (let i = -120; i <= 120; i++) { t.setDate(t.getDate() + 1); if (!i) continue; const y = t.getFullYear(), m = t.getMonth(), d = t.getDate(); const e = getE(p.id, y, m, d); if ((kindOf(e) && kindOf(e) !== 'X') || escOn(y, m, d).length) (i < 0 ? past : up).push({ y, m, d, e, past: i < 0 }); }
   // karta dneška
   const e = getE(p.id, ty, tm, td), tt = e && parseTime(e.time), h = now.getHours() + now.getMinutes() / 60;
   const nextS = up.find(x => isShift(x.e));
+  const escHTML = list => list.length ? `<span class="escchips">${list.map(ev => `<span class="escchip" data-act="openEvent" data-ev="${ev.id}">${evIcon(ev.type, 13)}Doprovod ${esc(ev.time)} · ${esc((EVT[ev.type] || EVT.jine).l)} · ${esc(ev.child)} · ${bytHi('Byt ' + ev.byt)}</span>`).join('')}</span>` : '';
   let hero;
   if (isShift(e)) {
     const running = tt && h >= tt[0] && h < tt[1], done = tt && h >= tt[1];
@@ -1275,21 +1311,31 @@ function renderHome() {
       <div class="big">${esc(shiftTitle(e))}</div><div class="sub">${bytHi(esc(shiftSub(e, p)))}</div>${swapTag(swapOf(p.id, ty, tm, td))}
       ${tt ? `<div class="prog"><div style="width:${pct}%"></div></div>` : ''}
       <div class="foot"><span>${b ? bytHi('Byt ' + b) : 'Bez bytu'}</span><span>${left}</span></div>
+      ${escHTML(escOn(ty, tm, td).filter(ev => ev.byt !== b))}
       ${L.length ? `<div class="heroev"><div class="small" style="color:var(--amber);font-weight:700;margin-bottom:6px">DNES NA BYTĚ ${b}</div>${evChips(L)}</div>` : ''}</section>`;
   } else {
     hero = `<section class="hero" style="background:var(--card);border-color:var(--line)">
       <div class="when"><span style="color:var(--muted)">Dnes · ${DOW_LONG[dowIdx(ty, tm, td)]} ${td}. ${tm + 1}.</span></div>
       <div class="big" style="font-size:30px">${e && kindOf(e) ? esc(shiftTitle(e)) : 'Volno'}</div>
+      ${escHTML(escOn(ty, tm, td))}
       <div class="sub">${nextS ? `Další směna: ${DOW_LONG[dowIdx(nextS.y, nextS.m, nextS.d)]} ${nextS.d}. ${nextS.m + 1}. · ${esc(fmtTime(nextS.e.time) || 'služba')}` : 'Žádná nadcházející směna'}</div></section>`;
   }
   let lastM = -1;
   const rows = [...past, ...up].map(({ y, m, d, e, past: ps }, idx) => {
-    const k = kindOf(e), di = dowIdx(y, m, d), hol = isHoliday(y, m, d), b = bytOf(p.id, y, m, d);
+    const k = kindOf(e), di = dowIdx(y, m, d), hol = isHoliday(y, m, d), b = bytOf(p.id, y, m, d), E = escOn(y, m, d);
     const sep = m !== lastM ? `<div class="label" style="margin:14px 2px 4px">${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</div>` : ''; lastM = m;
+    if (!k || k === 'X') { // jen doprovod, bez služby
+      const ev = E[0], T = EVT[ev.type] || EVT.jine;
+      return `${sep}<button class="srow escrow ${ps ? 'past' : ''} ${!ps && idx === past.length ? 'firstup' : ''}" data-act="openEvent" data-ev="${ev.id}">
+        <span class="d"><small style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}">${DOW[di]}</small><b>${d}</b></span>
+        <span class="bar" style="background:var(--violet)"></span>
+        <span class="mid"><span class="t" style="display:block">Doprovod · ${esc(ev.time)}</span><span class="k" style="display:block">${esc(T.l)} · ${esc(ev.child)} · ${bytHi('Byt ' + ev.byt)}${ev.place ? ' · ' + esc(ev.place) : ''}</span>${E.length > 1 ? escHTML(E.slice(1)) : ''}</span>
+        <span class="h" style="color:var(--violet)">${evIcon(ev.type, 18)}</span></button>`;
+    }
     return `${sep}<button class="srow ${ps ? 'past' : ''} ${!ps && idx === past.length ? 'firstup' : ''}" data-act="edit" data-id="${p.id}" data-d="${d}" data-ym="${y}-${m}">
       <span class="d"><small style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}">${DOW[di]}</small><b>${d}</b></span>
       <span class="bar" style="background:${KIND[k].c}"></span>
-      <span class="mid"><span class="t" style="display:block">${esc(shiftTitle(e)) || '—'}</span><span class="k" style="display:block">${bytHi(esc(shiftSub(e, p)))}${hol ? ' · svátek' : ''}</span>${swapTag(swapOf(p.id, y, m, d))}${b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : ''}</span>
+      <span class="mid"><span class="t" style="display:block">${esc(shiftTitle(e)) || '—'}</span><span class="k" style="display:block">${bytHi(esc(shiftSub(e, p)))}${hol ? ' · svátek' : ''}</span>${swapTag(swapOf(p.id, y, m, d))}${b ? `<span class="evchips">${evChips(eventsOn(y, m, d, b))}</span>` : ''}${escHTML(E.filter(ev => ev.byt !== b))}</span>
       <span class="h" style="color:${KIND[k].c}">${hoursOf(e) ? fmtH(hoursOf(e)) + ' h' : ''}</span></button>`;
   }).join('');
   return `<div class="homeTop"><header class="top"><div><div class="eyebrow">Služby DD Boskovice · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídá'}</div><h1>Moje směny</h1></div>
@@ -2295,7 +2341,7 @@ document.addEventListener('click', ev => {
   if (a === 'closeScrim') { if (ev.target === el) closeSheet(); return; }
   switch (a) {
     case 'tab': UI.tab = el.dataset.tab; render(); window.scrollTo(0, 0); break;
-    case 'pickme': if (isAdmin()) { CH.asOff = false; S.me = el.dataset.id; try { localStorage.setItem(VIEW_KEY, S.me); } catch (e) {} listenNotifs(); } closeSheet(); render(); break;
+    case 'pickme': if (isAdmin()) { CH.asOff = false; S.me = el.dataset.id; try { localStorage.setItem(VIEW_KEY, S.me); } catch (e) {} listenNotifs(); pushRegister(true); } closeSheet(); render(); break;
     case 'pickme_open': openPicker('pickme', 'Kdo jsem'); break;
     case 'pickview': openPicker('setview', 'Zobrazit rozpis'); break;
     case 'setview': UI.view = el.dataset.id; closeSheet(); render(); break;
@@ -2345,6 +2391,7 @@ document.addEventListener('click', ev => {
     }
     case 'takeEvent': takeEvent(); break;
     case 'skipEvent': skipEvent(); break;
+    case 'delEventAsk': { const id = $('#sheetRoot .sheet')?.dataset.ev; openSheet(`<h3>Smazat akci?</h3><p class="muted small" style="margin:6px 0 14px">Akce zmizí všem včetně doprovodu. Nejde to vrátit.</p><div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn danger" data-act="delEvent">Smazat</button></div>`, sh => { sh.dataset.ev = id; }); break; }
     case 'editEventAdmin': { const id = $('#sheetRoot .sheet')?.dataset.ev; closeSheet(); openEventForm(id, { edit: true }); break; }
     case 'avMenu': avMenu(el.dataset.id); break;
     case 'avUp': avUpload(el.dataset.id); break;
