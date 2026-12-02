@@ -406,8 +406,12 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.31';
+const VERSION = '2.32';
 const CHANGELOG = [
+  { v: '2.32', date: '2. 12. 2026', items: [
+    'Návrh rozpisu: nikdo nemá dva víkendy po sobě (hlídá i přelom měsíce)',
+    'Víkendy se rozdělí rovnoměrně mezi všechny podle úvazku; u fondu je vidět počet víkendů'
+  ]},
   { v: '2.31', date: '2. 12. 2026', items: [
     'Přegenerovat vytvoří pokaždé novou variantu návrhu (jiné rozdělení bloků mezi střídače) a potvrdí to'
   ]},
@@ -1936,7 +1940,13 @@ function planGen(y, m, over = {}, seed = 0) {
     if (wd >= 4) { if (wd === 4 || d === 1) { const ds = []; for (let x = d; x <= n && dowIdx(y, m, x) >= 4; x++) { ds.push(x); if (dowIdx(y, m, x) === 6) break; } units.push(ds); } }
     else units.push([d]);
   }
-  const unitOk = (id, ds) => ds.every(d => !hard(id, d) && !works(id, d)) && (() => { let k = ds.length; for (let x = ds[0] - 1; works(id, x); x--) k++; for (let x = ds[ds.length - 1] + 1; works(id, x); x++) k++; return k <= 4; })();
+  // víkendy: absolutní číslo týdne; nikdo nesmí mít dva víkendy po sobě (ani přes přelom měsíce)
+  const absWk = d => Math.floor((Date.UTC(y, m, d) - Date.UTC(2024, 0, 1)) / 6048e5);
+  const isWkU = ds => dowIdx(y, m, ds[0]) >= 4;
+  const worksAbs = (id, t0) => { const dt = new Date(t0), yy = dt.getUTCFullYear(), mm = dt.getUTCMonth(), dd = dt.getUTCDate(); return yy === y && mm === m ? works(id, dd) : isShift(getE(id, yy, mm, dd)); };
+  const hasWk = (id, w) => [4, 5, 6].some(k => worksAbs(id, Date.UTC(2024, 0, 1) + w * 6048e5 + k * 864e5));
+  const wkFree = (id, ds) => !isWkU(ds) || (!hasWk(id, absWk(ds[0]) - 1) && !hasWk(id, absWk(ds[0]) + 1));
+  const unitOk = (id, ds) => wkFree(id, ds) && ds.every(d => !hard(id, d) && !works(id, d)) && (() => { let k = ds.length; for (let x = ds[0] - 1; works(id, x); x--) k++; for (let x = ds[ds.length - 1] + 1; works(id, x); x++) k++; return k <= 4; })();
   const unitWish = (id, ds) => ds.some(d => wish(id, d));
   const unitH = ds => ds.reduce((a, d) => a + sh(d), 0);
   const byLoadU = ds => (x, y2) => ((hours[x] + unitH(ds) > fond[x]) - (hours[y2] + unitH(ds) > fond[y2])) || (ratio(x) + rk(x) * .15) - (ratio(y2) + rk(y2) * .15);
@@ -1962,6 +1972,12 @@ function planGen(y, m, over = {}, seed = 0) {
       if (pick) conflicts.push({ d: d0, b, id: pick, msg: 'přání volna nešlo splnit' });
     }
     if (pick) { ds.forEach(d => place(pick, d, b)); continue; }
+    // víkend radši jedním člověkem, i kdyby měl dva víkendy po sobě (ukáže se ke kontrole)
+    if (isWkU(ds)) {
+      const loose = id => ds.every(d => !hard(id, d) && !works(id, d)) && (() => { let k = ds.length; for (let x = ds[0] - 1; works(id, x); x--) k++; for (let x = ds[ds.length - 1] + 1; works(id, x); x++) k++; return k <= 4; })();
+      const alt = [...strid, ...S.staff.filter(p => p.byt).map(p => p.id)].filter(id => loose(id) && !unitWish(id, ds)).sort(byLoadU(ds))[0];
+      if (alt) { ds.forEach(d => place(alt, d, b)); continue; }
+    }
     // víkend nikdo nepokryje celý – obsadit po dnech
     if (ds.length > 1) conflicts.push({ d: d0, b, id: null, msg: 'víkend nejde obsadit jedním vychovatelem' });
     for (const d of ds) {
@@ -1980,15 +1996,37 @@ function planGen(y, m, over = {}, seed = 0) {
   const blocks = [];
   for (let d = 1; d <= n; d++) { const wd = dowIdx(y, m, d); if (d === 1 || wd === 0 || wd === 2 || wd === 4) { const ds = [d]; for (let x = d + 1; x <= n; x++) { const w = dowIdx(y, m, x); if (w === 0 || w === 2 || w === 4) break; ds.push(x); } blocks.push(ds); } }
   const dev = id => shiftH[id] - target[id];
+  const wkUnits = units.filter(isWkU), wkCnt = {}; all.forEach(id => wkCnt[id] = 0);
+  for (const ds of wkUnits) for (let b = 1; b <= 5; b++) { const ids = new Set(ds.map(d => A[d][b]).filter(Boolean)); ids.forEach(id => wkCnt[id]++); }
+  const wkTot = Object.values(wkCnt).reduce((a, b) => a + b, 0), wkT = {}; all.forEach(id => wkT[id] = wkTot * cap[id] / totC);
+  const wdev = id => wkCnt[id] - wkT[id];
+  for (let guard = 0; guard < 120; guard++) {
+    let best = null;
+    for (const ds of wkUnits) for (let b = 1; b <= 5; b++) {
+      const K = A[ds[0]][b]; if (!K || ds.some(d => A[d][b] !== K || over[d]?.[b]) || wdev(K) <= 0) continue;
+      const h = ds.reduce((a, d) => a + sh(d), 0);
+      ds.forEach(d => delete A[d][b]);
+      for (const S2 of all) {
+        if (S2 === K || !unitOk(S2, ds) || unitWish(S2, ds)) continue;
+        const gain = (wdev(K) ** 2 + wdev(S2) ** 2) - ((wdev(K) - 1) ** 2 + (wdev(S2) + 1) ** 2) + (strid.includes(S2) ? .2 : 0) + (seed ? rk(S2 + ds[0] + b) * .3 : 0) - Math.max(0, dev(S2) + h) / 400;
+        if (gain > .5 && (!best || gain > best.gain)) best = { ds, b, K, S2, h, gain };
+      }
+      ds.forEach(d => A[d][b] = K);
+    }
+    if (!best) break;
+    best.ds.forEach(d => A[d][best.b] = best.S2);
+    wkCnt[best.K]--; wkCnt[best.S2]++; shiftH[best.K] -= best.h; shiftH[best.S2] += best.h; hours[best.K] -= best.h; hours[best.S2] += best.h;
+  }
   for (let guard = 0; guard < 200; guard++) {
     let best = null;
     for (const ds of blocks) for (let b = 1; b <= 5; b++) {
-      const K = A[ds[0]][b]; if (!K || strid.includes(K) || ds.some(d => A[d][b] !== K || over[d]?.[b])) continue;
+      if (isWkU(ds)) continue; // víkendy už jsou vyrovnané zvlášť
+      const K = A[ds[0]][b]; if (!K || ds.some(d => A[d][b] !== K || over[d]?.[b])) continue;
       const h = ds.reduce((a, d) => a + sh(d), 0); if (dev(K) <= 0) continue;
       ds.forEach(d => delete A[d][b]);
-      for (const S2 of strid) {
-        if (!unitOk(S2, ds) || unitWish(S2, ds)) continue;
-        const gain = (dev(K) ** 2 + dev(S2) ** 2) - ((dev(K) - h) ** 2 + (dev(S2) + h) ** 2) + (seed ? rk(S2 + ds[0] + b) * 60 : 0);
+      for (const S2 of all) {
+        if (S2 === K || !unitOk(S2, ds) || unitWish(S2, ds)) continue;
+        const gain = (strid.includes(S2) ? 4 : 0) + (dev(K) ** 2 + dev(S2) ** 2) - ((dev(K) - h) ** 2 + (dev(S2) + h) ** 2) + (seed ? rk(S2 + ds[0] + b) * 60 : 0);
         if (gain > 1 && (!best || gain > best.gain)) best = { ds, b, K, S2, h, gain };
       }
       ds.forEach(d => A[d][b] = K);
@@ -1997,6 +2035,8 @@ function planGen(y, m, over = {}, seed = 0) {
     best.ds.forEach(d => A[d][best.b] = best.S2);
     shiftH[best.K] -= best.h; shiftH[best.S2] += best.h; hours[best.K] -= best.h; hours[best.S2] += best.h;
   }
+  // kontrola: dva víkendy po sobě
+  for (const ds of units.filter(isWkU)) for (let b = 1; b <= 5; b++) { const id = A[ds[0]][b]; if (id && hasWk(id, absWk(ds[0]) - 1) && !conflicts.some(c => c.d === ds[0] && c.b === b)) conflicts.push({ d: ds[0], b, id, msg: 'má víkend i týden předtím' }); }
   // kontrola: víkend na bytě jedním vychovatelem (i po ručních změnách)
   for (const ds of units) if (ds.length > 1) for (let b = 1; b <= 5; b++) {
     const ids = new Set(ds.map(d => A[d][b]).filter(Boolean));
@@ -2131,7 +2171,7 @@ function planHTML() {
   }
   h += `<div class="card" style="padding:10px 6px"><div class="muted small" style="margin:0 6px 6px">Čárkovaně zaskakuje střídač, tečka = ručně změněno. Klepnutím na políčko vybereš jiného.</div>
     <table class="ptab"><thead><tr><th></th>${[1, 2, 3, 4, 5].map(b => `<th style="color:${BYTC[b]}">Byt ${b}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-  h += `<div class="card"><b>Fond</b> <span class="muted small">(PS a náhrady dorovnány)</span>${people.map(p => { const df = R.hours[p.id] - R.fond[p.id]; const ns = Object.values(R.E[p.id] || {}).filter(e => e.time).length, nd = Object.values(R.E[p.id] || {}).filter(e => num(e.nahr) > 0).length; return `<div class="vrow"><span>${esc(p.name)}<br><small class="muted">${ns} služeb · dovolená ${nd} ${nd === 1 ? 'den' : nd < 5 && nd ? 'dny' : 'dní'}</small></span><span style="color:${Math.abs(df) < .01 ? 'var(--green)' : 'var(--amber)'}">${fmtH(R.hours[p.id])} / ${fmtH(R.fond[p.id])} h${Math.abs(df) < .01 ? ' ✓' : ` (${df > 0 ? '+' : ''}${fmtH(df)})`}</span></div>`; }).join('')}</div>
+  h += `<div class="card"><b>Fond</b> <span class="muted small">(PS a náhrady dorovnány)</span>${people.map(p => { const df = R.hours[p.id] - R.fond[p.id]; const ns = Object.values(R.E[p.id] || {}).filter(e => e.time).length, nw = (() => { let k = 0; for (let d = 1; d <= n; d++) if ((dowIdx(y, m, d) === 4 || (d === 1 && dowIdx(y, m, d) > 4)) && [d, d + 1, d + 2].some(x => x <= n && dowIdx(y, m, x) >= 4 && R.E[p.id]?.[x]?.time)) k++; return k; })(), nd = Object.values(R.E[p.id] || {}).filter(e => num(e.nahr) > 0).length; return `<div class="vrow"><span>${esc(p.name)}<br><small class="muted">${ns} služeb · ${nw} ${nw === 1 ? 'víkend' : nw < 5 && nw ? 'víkendy' : 'víkendů'} · dovolená ${nd} ${nd === 1 ? 'den' : nd < 5 && nd ? 'dny' : 'dní'}</small></span><span style="color:${Math.abs(df) < .01 ? 'var(--green)' : 'var(--amber)'}">${fmtH(R.hours[p.id])} / ${fmtH(R.fond[p.id])} h${Math.abs(df) < .01 ? ' ✓' : ` (${df > 0 ? '+' : ''}${fmtH(df)})`}</span></div>`; }).join('')}</div>
     <div class="actions" style="margin-bottom:24px"><button class="btn" data-act="planGen" data-reset="1">Přegenerovat</button><button class="btn" data-act="planXlsx">Excel</button><button class="btn primary" data-act="planPublish">${P.pub ? 'Opravdu přepsat?' : 'Zveřejnit'}</button></div>
     ${P.pub ? `<p class="muted small" style="text-align:center;margin:-16px 0 24px">Na ${MONTHS[m]} už rozpis existuje – druhým klepnutím ho nahradíš.</p>` : ''}`;
   return h;
