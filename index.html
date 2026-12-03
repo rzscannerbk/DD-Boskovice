@@ -458,9 +458,10 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.43';
+const VERSION = '2.44';
 const CHANGELOG = [
-  { v: '2.43', date: '3. 12. 2026', items: ['Návrh rozpisu podle nových pravidel: pevný rytmus skupin (lichý týden dlouhý skupina B), kmenoví nikdy nezaskakují', 'Max 3 dny za sebou, ne dva víkendy po sobě – výjimky se jen označí, neobsaditelný den zůstane prázdný pro správce', 'Dopočtená dovolená aspoň 4 dny na člověka, rozložená po měsíci; spravedlnost dovolené, víkendů a svátků v ročním cyklu', 'Chybějící nepřímá se už nedopočítává – návrh ukáže, kolik chybí, a počet doprovodů'] },
+  { v: '2.44', date: '3. 12. 2026', items: ['Návrh rozpisu: nejvýš 5 služeb v jednom týdnu Po–Ne'] },
+  { v: '2.43', date: '3. 12. 2026', items: ['Návrh rozpisu podle nových pravidel: pevný rytmus skupin (lichý týden dlouhý skupina B), kmenoví nikdy nezaskakují', 'Max 3 dny za sebou, max 5 služeb v týdnu Po–Ne, ne dva víkendy po sobě – výjimky se jen označí, neobsaditelný den zůstane prázdný pro správce', 'Dopočtená dovolená aspoň 4 dny na člověka, rozložená po měsíci; spravedlnost dovolené, víkendů a svátků v ročním cyklu', 'Chybějící nepřímá se už nedopočítává – návrh ukáže, kolik chybí, a počet doprovodů'] },
   { v: '2.42', date: '3. 12. 2026', items: [
     'Světlý režim: Profil → Vzhled – Podle telefonu (výchozí), Světlý nebo Tmavý'
   ]},
@@ -2076,6 +2077,8 @@ function planGen(y, m, over = {}, seed = 0) {
   const worksX = (id, d) => { if (d >= 1 && d <= n) return works(id, d); const dt = new Date(y, m, d); return dt.getFullYear() === y && isShift(getE(id, y, dt.getMonth(), dt.getDate())); };
   const runAround = (id, ds) => { const a = ds[0], b = ds[ds.length - 1]; let k = b - a + 1; for (let x = a - 1; x > a - 9 && worksX(id, x); x--) k++; for (let x = b + 1; x < b + 9 && worksX(id, x); x++) k++; return k; };
   const hasWk = (id, w) => [4, 5, 6].some(k => { const dt = new Date(Date.UTC(2024, 0, 1) + (w * 7 + k) * 864e5), yy = dt.getUTCFullYear(), mm = dt.getUTCMonth(), dd = dt.getUTCDate(); if (yy !== y) return false; return mm === m ? works(id, dd) : isShift(getE(id, yy, mm, dd)); });
+  // počet služeb v týdnu Po–Ne, do kterého patří den d (i přes přelom měsíce v rámci roku) – nejvýš 5
+  const wkCount = (id, d) => { const mo = d - dowIdx(y, m, d); let k = 0; for (let x = mo; x < mo + 7; x++) if (worksX(id, x)) k++; return k; };
   // celky: Pá–So–Ne na bytě jedním člověkem, ostatní dny jednotlivě
   let units = [];
   for (let b = 1; b <= 5; b++) for (let d = 1; d <= n; d++) {
@@ -2098,6 +2101,7 @@ function planGen(y, m, over = {}, seed = 0) {
   const avail = (id, u, lim = 3, wkEx = false, wishOk = false) => {
     if (u.ds.some(d => hard(id, d) || works(id, d) || (!wishOk && wish(id, d)))) return false;
     if (runAround(id, u.ds) > lim) return false;
+    if (u.ds.some(d => wkCount(id, d) + u.ds.filter(x => absWk(x) === absWk(d)).length > 5)) return false;
     if (u.wk && !wkEx) { const w = absWk(u.ds[0]); if (hasWk(id, w - 1) || hasWk(id, w + 1)) return false; }
     return true;
   };
@@ -2176,6 +2180,7 @@ function planGen(y, m, over = {}, seed = 0) {
     const L = runAround(id, Array.from({ length: e - d + 1 }, (_, i) => d + i)); if (L <= 3) continue;
     const b = +Object.keys(A[d]).find(bb => A[d][bb] === id); if (!conflicts.some(c => c.id === id && c.d >= d && c.d <= e)) conflicts.push({ d, b, id, msg: L === 4 ? '4 dny za sebou – výjimka' : `${L} dní za sebou` });
   }
+  for (const id of all) for (let d = 1; d <= n; d++) if ((dowIdx(y, m, d) === 0 || d === 1) && works(id, d) !== undefined) { const k = wkCount(id, d); if (k > 5) { let x = d; while (x <= n && !works(id, x)) x++; const b = x <= n ? +Object.keys(A[x]).find(bb => A[x][bb] === id) : 0; if (!conflicts.some(c => c.id === id && absWk(c.d) === absWk(d) && /v týdnu/.test(c.msg))) conflicts.push({ d: Math.min(x, n), b, id, msg: `${k} služeb v týdnu (max 5)` }); } }
   for (const u of units.filter(x => x.wk)) { const id = u.id; if (id && hasWk(id, absWk(u.ds[0]) - 1) && !conflicts.some(c => c.id === id && c.d === u.ds[0])) conflicts.push({ d: u.ds[0], b: u.b, id, msg: 'dva víkendy po sobě – výjimka' }); }
   for (let d = 1; d <= n; d++) if (dowIdx(y, m, d) === 4 || (d === 1 && dowIdx(y, m, d) > 4)) for (let b = 1; b <= 5; b++) {
     const ds = []; for (let x = d; x <= n && dowIdx(y, m, x) >= 4; x++) { ds.push(x); if (dowIdx(y, m, x) === 6) break; }
