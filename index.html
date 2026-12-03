@@ -246,6 +246,14 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
 .field input,.field select,.field textarea{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:44px;width:100%;font-size:16px}
 .g3f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .actions{display:flex;gap:8px;margin-top:8px}
+.calcard{width:100%;border:0;text-align:left;gap:12px;margin:12px 0 0;color:var(--text)}.calcard .grow{display:flex;flex-direction:column}.calcard .sub{font-size:13px;color:var(--muted)}
+.calic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--amber) 20%,var(--card2));color:var(--amber);flex:none}
+.calb{display:flex;align-items:center;justify-content:center;text-decoration:none;width:100%;min-height:50px;color:var(--text)}.calb.primary{color:#1C1B20}.linkbtn.danger{color:var(--red)}
+.mevc{display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;background:color-mix(in srgb,var(--pink) 14%,var(--card));border-radius:14px;padding:10px 12px;color:var(--text)}
+.mevc .grow{display:flex;flex-direction:column;min-width:0}.mevc .sub{font-size:13px;color:var(--muted)}.mevc .mevr{color:var(--pink)}.mevi{flex:none;line-height:0}
+.evdots .mevdot{background:transparent!important;box-shadow:inset 0 0 0 1.6px var(--pink)}
+.mevall{display:flex;align-items:center;gap:8px;font-size:15px;margin:2px 2px 10px}.mevall input{width:20px;height:20px;accent-color:var(--amber)}
+.g2f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .testbar{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--green) 16%,var(--card));border-radius:14px;padding:8px 10px 8px 14px;margin:0 0 10px;font-size:13px}.testbar span{flex:1}.testbar button{border:0;border-radius:10px;background:var(--green);color:#173D22;font-weight:700;padding:8px 10px;font-size:13px}
 .emo-pick{margin-top:2px}.emo-set small{display:block;color:var(--muted);font-size:12px;margin:8px 2px 5px}
 .emo-row{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
@@ -437,8 +445,15 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.39';
+const VERSION = '2.41';
 const CHANGELOG = [
+  { v: '2.41', date: '3. 12. 2026', items: [
+    'Kalendář: odběr služeb v iPhonu nebo Google kalendáři (tajná adresa, sama se aktualizuje), stažení jednorázově, kopírování adresy a její zneplatnění'
+  ]},
+  { v: '2.40', date: '3. 12. 2026', items: [
+    'Moje událost: soukromá položka v kalendáři (z detailu dne s předvyplněným dnem nebo z plusu s výběrem dne)',
+    'Připomínka: v čase události, 15 min až 1 den předem nebo vlastní čas – přijde jako notifikace'
+  ]},
   { v: '2.39', date: '3. 12. 2026', items: [
     'Správce: v nabídce Zobrazit jako je uživatel Test – pohled běžného uživatele bez práv správce (nic se neukládá)'
   ]},
@@ -1074,7 +1089,8 @@ async function enableNotifications() {
 // otevření z notifikace: ?tab=swaps nebo ?chat=<vlákno>
 function deepLink(u) {
   let url; try { url = new URL(u || location.href, location.href); } catch (e) { return; }
-  const chat = url.searchParams.get('chat'), tab = url.searchParams.get('tab');
+  const chat = url.searchParams.get('chat'), tab = url.searchParams.get('tab'), mev = url.searchParams.get('mev');
+  if (mev) { history.replaceState(null, '', location.pathname); const go = (n = 0) => MEV.list.some(e => e.id === mev) ? openMyEvent(null, mev) : n < 10 && setTimeout(() => go(n + 1), 400); go(); return; }
   if (!chat && !tab) return;
   history.replaceState(null, '', location.pathname);
   if (chat) { UI.tab = 'chat'; CH.view = null; CH.pick = false; render(); const go = () => CH.me ? chOpen(chat) : setTimeout(go, 400); go(); }
@@ -1346,6 +1362,7 @@ function startListeners() {
   syncCollection('events', docs => { S.events = docs.map(d => ({ ...d.data(), id: d.id })); });
   syncCollection('swaps', docs => { S.swaps = docs.map(d => ({ ...d.data(), id: d.id })); });
   listenVolno();
+  listenMyEvents();
 }
 function listenNotifs() {
   if (CLOUD.notifUnsub) { CLOUD.notifUnsub(); CLOUD.notifUnsub = null; }
@@ -1618,7 +1635,7 @@ function renderMonth() {
     const e = getE(id, y, m, d), k = kindOf(e);
     pv += num(e?.pvvc); ps += num(e?.ps); na += num(e?.nahr);
     const cls = [isHoliday(y, m, d) ? 'hol' : dowIdx(y, m, d) >= 5 ? 'we' : '', isToday(y, m, d) ? 'today' : ''].join(' ');
-    cells += `<button class="cell ${cls}" data-act="edit" data-id="${id}" data-d="${d}" aria-label="${d}. ${MONTHS_GEN[m]}">${swapOf(id, y, m, d) ? '<i class="cswap" aria-label="výměna">⇄</i>' : ''}<span class="n">${d}</span><span class="tag" style="background:${k ? KIND[k].c : 'transparent'}">${k && k !== 'X' ? k : (e?.note === 'x' ? '×' : '')}</span><span class="evdots">${eventsOn(y, m, d).slice(0, 4).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}"></i>`).join('')}</span></button>`;
+    cells += `<button class="cell ${cls}" data-act="edit" data-id="${id}" data-d="${d}" aria-label="${d}. ${MONTHS_GEN[m]}">${swapOf(id, y, m, d) ? '<i class="cswap" aria-label="výměna">⇄</i>' : ''}<span class="n">${d}</span><span class="tag" style="background:${k ? KIND[k].c : 'transparent'}">${k && k !== 'X' ? k : (e?.note === 'x' ? '×' : '')}</span><span class="evdots">${eventsOn(y, m, d).slice(0, 4).map(ev => `<i style="background:${(EVT[ev.type] || EVT.jine).c}"></i>`).join('')}${mevOn(dKey(y, m, d)).length ? '<i class="mevdot"></i>' : ''}</span></button>`;
   }
   const total = pv + ps + na, fond = fondOf(id, y, m), fondMonth = S.fonds?.[ymKey(y, m)]?.[id] != null;
   const hol = [...Array(n)].filter((_, i) => isHoliday(y, m, i + 1) && dowIdx(y, m, i + 1) < 5).length;
@@ -1632,6 +1649,7 @@ function renderMonth() {
     <div id="mBody"><div class="wd">${DOW.map((d, i) => `<span style="${i >= 5 ? 'color:var(--wkendTxt)' : ''}">${d}</span>`).join('')}</div>
     <div class="grid">${cells}</div>
     <div class="legend"><span><i style="background:var(--blue)"></i>O odpolední</span><span><i style="background:var(--amber)"></i>V celodenní</span><span><i style="background:var(--violet)"></i>S související</span><span><i style="background:var(--pink)"></i>N náhrada</span></div>
+    ${calCard()}
     <section class="card stack">
       <div class="row" style="justify-content:space-between;align-items:baseline"><h2>Výkaz za měsíc</h2>${isAdmin() ? `<button class="fondbtn" data-act="editFond" data-id="${id}">Fond ${fond} h${hol ? ` <small>+ ${hol * 8} svátky</small>` : ''} ✎</button>` : `<span class="muted" style="font-size:13px">Fond ${fond} h${hol ? ` + ${hol * 8} svátky` : ''}</span>`}</div>
       <div class="stackbar"><div style="width:${pct(pv)}%;background:var(--blue)"></div><div style="width:${pct(ps)}%;background:var(--violet)"></div><div style="width:${pct(na)}%;background:var(--pink)"></div></div>
@@ -2557,6 +2575,98 @@ function volImpSave() {
   b.commit().then(() => { VOL.imp = null; closeSheet(); toast(`Uloženo ${n} dnů požadavků`); }).catch(e => { console.error(e); toast('Uložení se nepovedlo'); });
 }
 
+/* ---------- moje události: soukromé položky v kalendáři s připomínkou ----------
+   myEvents/{id} = { owner, title, date 'RRRR-MM-DD', from 'HH:MM', to, note, remind, remindCustom, remindAt (ms), at } */
+const MEV = { list: [] };
+const mevOwner = () => CLOUD.admin ? 'admin' : CLOUD.myStaff || null;
+const mevOn = dk => CLOUD.testView ? [] : MEV.list.filter(e => e.date === dk).sort((a, b) => (a.from || '').localeCompare(b.from || ''));
+const MEV_REM = [['', 'Bez připomínky'], ['0', 'V čase události'], ['15', '15 minut předem'], ['30', '30 minut předem'], ['60', '1 hodinu předem'], ['120', '2 hodiny předem'], ['1440', '1 den předem'], ['c', 'Vlastní čas…']];
+function listenMyEvents() {
+  const { db, collection, query, where, onSnapshot } = FB, me = mevOwner(); if (!me) return;
+  CLOUD.unsubs.push(onSnapshot(query(collection(db, 'myEvents'), where('owner', '==', me)), s => { MEV.list = s.docs.map(d => ({ ...d.data(), id: d.id })); scheduleRender(); }, e => console.warn('myEvents', e)));
+}
+const mevWhen = e => (e.from ? e.from.replace(':', '.') + (e.to ? '–' + e.to.replace(':', '.') : '') : 'celý den');
+function mevRemText(e) {
+  if (!e.remind) return ''; if (e.remind === 'c' && e.remindCustom) { const d = new Date(e.remindCustom); return `připomenout ${d.getDate()}. ${d.getMonth() + 1}. v ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`; }
+  return (MEV_REM.find(r => r[0] === e.remind) || [, ''])[1].toLowerCase();
+}
+const mevCard = e => `<button class="mevc" data-act="mevEdit" data-id="${esc(e.id)}"><span class="mevi">${emoSvg('s_konec', 26)}</span><span class="grow"><b>${esc(e.title)}</b><span class="sub">${esc(mevWhen(e))}${e.note ? ' · ' + esc(e.note) : ''}</span>${e.remind ? `<span class="sub mevr">🔔 ${esc(mevRemText(e))}${e.remindAt ? '' : e.remindedAt ? ' · odesláno' : ''}</span>` : ''}</span><span class="muted">›</span></button>`;
+function openMyEvent(date, id) {
+  if (CLOUD.testView) { testNoSave(); return; }
+  if (!mevOwner()) return;
+  const e = id ? MEV.list.find(x => x.id === id) : null;
+  const dk = e?.date || date || todayKey();
+  const rem = e ? (e.remind ?? '') : '60';
+  openSheet(`<h3>${e ? 'Moje událost' : 'Nová moje událost'}</h3><p class="muted small" style="margin:2px 0 10px">Vidíš ji jen ty. Připomínka přijde jako notifikace.</p>
+    <div class="field"><label for="mevT">Co</label><input id="mevT" value="${esc(e?.title || '')}" placeholder="Např. kadeřník, školení, vyzvednout léky" autocomplete="off"></div>
+    <div class="field"><label for="mevD">Den</label><input id="mevD" type="date" value="${dk}"></div>
+    <label class="mevall"><input id="mevAll" type="checkbox" ${e && !e.from ? 'checked' : ''}> Celý den</label>
+    <div class="g2f" id="mevTimes" ${e && !e.from ? 'style="display:none"' : ''}><div class="field"><label for="mevF">Od</label><input id="mevF" type="time" value="${esc(e?.from || '09:00')}"></div><div class="field"><label for="mevTo">Do (nepovinné)</label><input id="mevTo" type="time" value="${esc(e?.to || '')}"></div></div>
+    <div class="field"><label for="mevR">Připomínka</label><select id="mevR">${MEV_REM.map(([v, l]) => `<option value="${v}" ${rem === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field" id="mevCw" ${rem === 'c' ? '' : 'style="display:none"'}><label for="mevC">Kdy připomenout</label><input id="mevC" type="datetime-local" value="${esc(e?.remindCustom || '')}"></div>
+    <div class="field"><label for="mevN">Poznámka (nepovinné)</label><textarea id="mevN" rows="2">${esc(e?.note || '')}</textarea></div>
+    <div class="actions">${e ? `<button class="btn danger" data-act="mevDel" data-id="${esc(e.id)}">Smazat</button>` : '<button class="btn" data-act="close">Zrušit</button>'}<button class="btn primary" data-act="mevSave" data-id="${esc(e?.id || '')}">Uložit</button></div>`,
+    () => {
+      const sh = $('#sheetRoot .sheet'); if (sh) sh.dataset.form = '1';
+      $('#mevAll')?.addEventListener('change', ev => { $('#mevTimes').style.display = ev.target.checked ? 'none' : ''; });
+      $('#mevR')?.addEventListener('change', ev => { $('#mevCw').style.display = ev.target.value === 'c' ? '' : 'none'; if (ev.target.value === 'c' && !$('#mevC').value) { const d = $('#mevD').value, f = $('#mevAll').checked ? '08:00' : ($('#mevF').value || '08:00'); $('#mevC').value = `${d}T${f}`; } });
+      if (!e) setTimeout(() => $('#mevT')?.focus(), 250);
+    });
+}
+function mevSave(id) {
+  const title = $('#mevT').value.trim(), date = $('#mevD').value, all = $('#mevAll').checked;
+  if (!title) { toast('Napiš, o jakou událost jde'); $('#mevT').focus(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Vyber den'); return; }
+  const from = all ? '' : ($('#mevF').value || ''), to = all ? '' : ($('#mevTo').value || ''), remind = $('#mevR').value, custom = $('#mevC').value || '';
+  const data = { owner: mevOwner(), title: title.slice(0, 120), date, from, to, note: $('#mevN').value.trim().slice(0, 300), remind, at: Date.now() };
+  if (remind === 'c') data.remindCustom = custom;
+  let ra = null;
+  if (remind === 'c' && custom) ra = new Date(custom).getTime();
+  else if (remind !== '' && remind !== 'c') { const [y, m, d] = date.split('-').map(Number), [hh, mm] = (from || '08:00').split(':').map(Number); ra = new Date(y, m - 1, d, hh, mm).getTime() - +remind * 60000; }
+  if (ra && ra > Date.now()) data.remindAt = ra; else if (ra) toast('Čas připomínky už minul – notifikace nepřijde');
+  const { db, doc, writeBatch } = FB, b = writeBatch(db), did = id || 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  b.set(doc(db, 'myEvents', did), data);
+  b.commit().then(() => { closeSheet(); toast(data.remindAt ? 'Uloženo · připomínka nastavena' : 'Uloženo'); }).catch(e => { console.warn(e); toast('Uložení se nepovedlo'); });
+}
+function mevDel(id) {
+  const { db, doc, writeBatch } = FB, b = writeBatch(db); b.delete(doc(db, 'myEvents', id));
+  b.commit().then(() => { closeSheet(); toast('Událost smazána'); }).catch(e => { console.warn(e); toast('Smazání se nepovedlo'); });
+}
+
+/* ---------- odběr kalendáře (iPhone / Google): tajná adresa s mými službami ---------- */
+const ICAL_BASE = 'europe-west1-dd-boskovice-31bf7.cloudfunctions.net/ical/';
+const CAL = { token: null, loaded: false };
+const calCan = () => CLOUD.testView || (!!CLOUD.myStaff && S.me === CLOUD.myStaff);
+const calUrl = (proto = 'https') => CAL.token ? `${proto}://${ICAL_BASE}${CAL.token}.ics` : '';
+const calNewToken = () => { const a = crypto.getRandomValues(new Uint8Array(18)); return [...a].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[x % 57]).join('') + Date.now().toString(36).slice(-4); };
+async function calEnsure(renew) {
+  const { db, doc, getDoc, writeBatch } = FB, me = CLOUD.myStaff;
+  if (!CAL.loaded) { try { const s = await getDoc(doc(db, 'calTokenOf', me)); CAL.token = s.exists() ? s.data().token : null; } catch (e) { console.warn(e); } CAL.loaded = true; }
+  if (CAL.token && !renew) return CAL.token;
+  const t = calNewToken(), b = writeBatch(db);
+  if (renew && CAL.token) b.delete(doc(db, 'calTokens', CAL.token));
+  b.set(doc(db, 'calTokens', t), { owner: me, at: Date.now() }); b.set(doc(db, 'calTokenOf', me), { token: t, at: Date.now() });
+  await b.commit(); CAL.token = t; return t;
+}
+const calCard = () => calCan() ? `<button class="card row calcard" data-act="calOpen"><span class="calic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4"/></svg></span><span class="grow"><b>Služby v kalendáři telefonu</b><span class="sub">Odebírat v iPhonu nebo Google kalendáři</span></span><span class="muted">›</span></button>` : '';
+async function calOpen() {
+  if (CLOUD.testView) { testNoSave(); return; }
+  openSheet(`<h3>Služby v kalendáři</h3><p class="muted small" style="margin:4px 0 12px">Připravuji adresu…</p>`);
+  try { await calEnsure(); } catch (e) { console.warn(e); toast('Adresu se nepodařilo připravit'); closeSheet(); return; }
+  calSheet();
+}
+function calSheet() {
+  openSheet(`<h3>Služby v kalendáři</h3><p class="muted small" style="margin:4px 0 12px">Obsahuje minulý, aktuální a dva další měsíce – služby, dovolenou, tvoje doprovody a moje události. Jména dětí v něm nejsou.</p>
+    <div class="stack" style="gap:8px">
+      <a class="btn primary calb" href="${calUrl('webcal')}">Odebírat v iPhonu</a>
+      <a class="btn calb" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(calUrl('webcal'))}" target="_blank" rel="noopener">Přidat do Google kalendáře</a>
+      <a class="btn calb" href="${calUrl()}" target="_blank" rel="noopener">Stáhnout jednorázově</a>
+      <button class="btn calb" data-act="calCopy">Zkopírovat adresu</button>
+    </div>
+    <p class="muted small" style="margin:12px 2px 6px">Odběr se sám aktualizuje i po výměnách a opravách rozpisu (zhruba jednou za hodinu, podle telefonu). Adresu nikomu neposílej – kdo ji má, vidí tvoje služby.</p>
+    <button class="linkbtn danger" data-act="calRenew">Zneplatnit adresu a vytvořit novou</button>`);
+}
+
 /* ---------- spodní panely ---------- */
 function openSheet(html, onMount) {
   $('#sheetRoot').innerHTML = `<div class="scrim" data-act="closeScrim"><div class="sheet" role="dialog" aria-modal="true"><button class="grab" data-act="close" aria-label="Zavřít"><span></span></button>${html}</div></div>`;
@@ -2607,7 +2717,8 @@ function openDay(pid, d) {
   const tiles = hoursOf(e) ? `<div class="dtiles"><div><b>${fmtH(num(e.pvvc))} h</b><span>PVVČ</span></div><div><b>${fmtH(num(e.ps))} h</b><span>PS</span></div><div><b>${fmtH(num(e.nahr))} h</b><span>Náhrada</span></div></div>` : '';
   // osa dne: nástup, akce v jejich čase, konec
   const evH = ev => { const x = String(ev.time || '').match(/(\d{1,2})[.:](\d{2})/); return x ? +x[1] + +x[2] / 60 : 0; };
-  const items = eventsOn(y, m, d).map(ev => ({ h: evH(ev), html: `<div class="tl-tm">${esc(ev.time)} · ${ev.byt === bb ? 'akce' : 'jiný byt'}</div><div class="${ev.byt === bb ? '' : 'tl-dim'}">${evCard(ev)}</div>` }));
+  const mevH = e => { const x = String(e.from || '').match(/(\d{1,2}):(\d{2})/); return x ? +x[1] + +x[2] / 60 : 0; };
+  const items = mevOn(dk).map(e => ({ h: mevH(e), html: `<div class="tl-tm">${esc(mevWhen(e))} · moje událost</div>${mevCard(e)}` })).concat(eventsOn(y, m, d).map(ev => ({ h: evH(ev), html: `<div class="tl-tm">${esc(ev.time)} · ${ev.byt === bb ? 'akce' : 'jiný byt'}</div><div class="${ev.byt === bb ? '' : 'tl-dim'}">${evCard(ev)}</div>` })));
   if (t) {
     items.push({ h: t[0], o: -1, html: `<div class="tl-tm">${tm(t[0])} · nástup</div><div class="tl-big">Začátek služby</div>${sw ? `<div class="tl-pills"><span class="tl-pill sw">⇄ výměna · původně ${esc(sw.from)}</span></div>${sw.sw.note ? `<div class="tl-note">„${esc(sw.sw.note)}“</div>` : ''}` : ''}` });
     items.push({ h: t[1], o: 1, html: `<div class="tl-tm">${tm(t[1])} · konec</div><div class="tl-big">Konec služby</div>` });
@@ -2619,6 +2730,7 @@ function openDay(pid, d) {
   const dock = [
     canSwap ? `<button class="btn" data-act="newSwap" data-date="${dk}"><span>⇄</span>Výměna</button>` : '',
     `<button class="btn primary" data-act="newEvent" data-date="${dk}" data-byt="${bb || 1}"><span>＋</span>Akce</button>`,
+    mevOwner() && !CLOUD.testView ? `<button class="btn" data-act="mevNew" data-date="${dk}"><span>＋</span>Moje událost</button>` : (CLOUD.testView ? `<button class="btn" data-act="mevNew" data-date="${dk}"><span>＋</span>Moje událost</button>` : ''),
     isAdmin() ? `<button class="btn" data-act="editShift" data-id="${pid}" data-d="${d}"><span>✎</span>Upravit</button>` : ''
   ].filter(Boolean);
   openSheet(`${hero}${tiles}${tl}<div class="ddock" style="grid-template-columns:repeat(${dock.length},1fr)">${dock.join('')}</div>`);
@@ -3512,6 +3624,13 @@ document.addEventListener('click', ev => {
       if (v.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) { toast('Špatný formát data'); break; }
       localStorage.setItem(TEST_KEY, v.trim()); location.reload(); break;
     }
+    case 'calOpen': calOpen(); break;
+    case 'calCopy': { const u = calUrl(); (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast('Adresa zkopírována'), () => { prompt('Zkopíruj adresu:', u); }); break; }
+    case 'calRenew': if (el.dataset.sure) { calEnsure(true).then(() => { calSheet(); toast('Nová adresa – starý odběr přestane fungovat. Přidej kalendář znovu.'); }).catch(e => { console.warn(e); toast('Nepovedlo se'); }); } else { el.dataset.sure = '1'; el.textContent = 'Opravdu? Starý odběr přestane fungovat – klepni znovu'; } break;
+    case 'mevNew': closeSheet(); setTimeout(() => openMyEvent(el.dataset.date || null), 60); break;
+    case 'mevEdit': closeSheet(); setTimeout(() => openMyEvent(null, el.dataset.id), 60); break;
+    case 'mevSave': mevSave(el.dataset.id || null); break;
+    case 'mevDel': mevDel(el.dataset.id); break;
     case 'newEvent': openEventForm(null, { date: el.dataset.date, byt: +el.dataset.byt || (S.me ? bytOf(S.me, now.getFullYear(), now.getMonth(), now.getDate()) || person(S.me)?.byt : 0) || 1 }); break;
     case 'openEvent': openEventForm(el.dataset.ev); break;
     case 'saveEvent': saveEvent(false); break;
@@ -3524,6 +3643,7 @@ document.addEventListener('click', ev => {
     case 'fab': {
       const dk = UI.tab === 'flats' && UI.flatDay ? dKey(UI.y, UI.m, UI.flatDay) : todayKey();
       openSheet(`<h3>Co chceš přidat?</h3><div class="stack" style="margin-top:14px">
+        <button class="fabopt" data-act="mevNew"><span class="evic" style="background:var(--pink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M12 13v4M10 15h4"/></svg></span><span class="grow"><b>Moje událost</b><span class="sub">Soukromá položka v kalendáři s připomínkou</span></span></button>
         <button class="fabopt" data-act="newEvent" data-date="${dk}"><span class="evic" style="background:var(--green)">${evIcon('jine', 20)}</span><span class="grow"><b>Akce</b><span class="sub">Zubař, doktor, logopedie, OSPOD, psycholog…</span></span></button>
         ${S.me ? `<button class="fabopt" data-act="volOpen"><span class="evic" style="background:var(--blue)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span><span class="grow"><b>Volno na ${MONTHS[volTarget().m]}</b><span class="sub">Požadavky do ${fmtDl(volTarget().y, volTarget().m)} – podle nich vznikne rozpis</span></span></button>` : ''}
         ${S.me ? `<button class="fabopt" data-act="newSwap"><span class="evic" style="background:var(--teal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg></span><span class="grow"><b>Výměna směny</b><span class="sub">Žádost kolegovi s popisem výměny</span></span></button>` : ''}

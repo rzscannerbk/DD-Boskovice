@@ -81,6 +81,23 @@ service cloud.firestore {
       allow delete: if isUser() && resource.data.staff == (isAdmin() ? 'admin' : myStaff());
     }
 
+    // odběr kalendáře: tajný token → majitel (čte jen serverová funkce); vlastní token zná jen majitel
+    match /calTokens/{t} {
+      allow create: if isUser() && myStaff() != null && request.resource.data.owner == myStaff();
+      allow delete: if isUser() && resource.data.owner == myStaff();
+    }
+    match /calTokenOf/{id} {
+      allow read, write: if isUser() && id == myStaff();
+    }
+
+    // vlastní události (soukromé) – vidí a mění jen majitel
+    match /myEvents/{id} {
+      allow read: if isUser() && resource.data.owner == (isAdmin() ? 'admin' : myStaff());
+      allow create: if isUser() && request.resource.data.owner == (isAdmin() ? 'admin' : myStaff());
+      allow update: if isUser() && resource.data.owner == (isAdmin() ? 'admin' : myStaff()) && request.resource.data.owner == resource.data.owner;
+      allow delete: if isUser() && resource.data.owner == (isAdmin() ? 'admin' : myStaff());
+    }
+
     // přítomnost v chatu (naposledy aktivní / online) – zapisuje každý jen sebe
     match /presence/{id} {
       allow read: if isUser();
