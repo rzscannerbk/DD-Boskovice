@@ -458,8 +458,9 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.45';
+const VERSION = '2.46';
 const CHANGELOG = [
+  { v: '2.46', date: '3. 12. 2026', items: ['Návrh rozpisu od února 2027: Petrášová kmenová na Bytě 5 místo Bartoňka, Bartoněk střídač na půl úvazku'] },
   { v: '2.45', date: '3. 12. 2026', items: ['Návrh rozpisu: prázdniny – ve všední dny služba 12+0 (9–21) bez porady; zadávají se v návrhu rozpisu, únor 2027 (22.–26. 2.) je předvyplněný'] },
   { v: '2.44', date: '3. 12. 2026', items: ['Návrh rozpisu: nejvýš 5 služeb v jednom týdnu Po–Ne'] },
   { v: '2.43', date: '3. 12. 2026', items: ['Návrh rozpisu podle nových pravidel: pevný rytmus skupin (lichý týden dlouhý skupina B), kmenoví nikdy nezaskakují', 'Max 3 dny za sebou, max 5 služeb v týdnu Po–Ne, ne dva víkendy po sobě – výjimky se jen označí, neobsaditelný den zůstane prázdný pro správce', 'Dopočtená dovolená aspoň 4 dny na člověka, rozložená po měsíci; spravedlnost dovolené, víkendů a svátků v ročním cyklu', 'Chybějící nepřímá se už nedopočítává – návrh ukáže, kolik chybí, a počet doprovodů'] },
@@ -2029,12 +2030,18 @@ function listenVolno() {
 const weekPar = (y, m, d) => Math.floor((Date.UTC(y, m, d) - Date.UTC(2024, 0, 1)) / 6048e5) % 2;
 // skupina B má dlouhý týden (Po, Út, Pá–Ne) v lichém týdnu, skupina A v sudém
 const KMEN_B = ['navratil', 'mechackova', 'kukleta', 'richterova', 'musilova'];
-const grpOf = id => { const p = person(id); if (!p?.byt) return ''; return p.grp || (KMEN_B.includes(id) ? 'B' : 'A'); };
-const pairOf = b => S.staff.filter(p => p.byt === b && !p.test).map(p => p.id).slice(0, 2);
+// změny obsazení od měsíce: před „from“ platí before, od „from“ platí after (nezávisle na tom, co je zrovna v Lidé a byty)
+const STAFF_CHG = [
+  { id: 'petrasova', from: '2027-02', before: { byt: 0, fond: 160 }, after: { byt: 5, grp: 'A', fond: 160 } },
+  { id: 'bartonek', from: '2027-02', before: { byt: 5, grp: 'A', fond: 160 }, after: { byt: 0, fond: 80 } }
+];
+const pAt = (id, y, m) => { const p = person(id); if (!p || y == null) return p; const k = ymKey(y, m); let r = p; for (const c of STAFF_CHG) if (c.id === id) r = { ...r, ...(k < c.from ? c.before : c.after) }; return r; };
+const grpOf = (id, y, m) => { const p = pAt(id, y, m); if (!p?.byt) return ''; return p.grp || (KMEN_B.includes(id) ? 'B' : 'A'); };
+const pairOf = (b, y, m) => S.staff.filter(p => !p.test && pAt(p.id, y, m)?.byt === b).map(p => p.id).slice(0, 2);
 // kdo z kmenových má podle rytmu službu na bytě b
 function rhythmWho(b, y, m, d) {
-  const P = pairOf(b); if (!P.length) return null; if (P.length < 2) return P[0];
-  const lg = weekPar(y, m, d) === 1 ? 'B' : 'A', L = P.find(id => grpOf(id) === lg) || P[0], Sh = P.find(id => id !== L);
+  const P = pairOf(b, y, m); if (!P.length) return null; if (P.length < 2) return P[0];
+  const lg = weekPar(y, m, d) === 1 ? 'B' : 'A', L = P.find(id => grpOf(id, y, m) === lg) || P[0], Sh = P.find(id => id !== L);
   const wd = dowIdx(y, m, d); return wd === 2 || wd === 3 ? Sh : L;
 }
 // roční počítadla spravedlnosti (od ledna do minulého měsíce): dovolená, víkendy, svátky
@@ -2066,8 +2073,8 @@ function planGen(y, m, over = {}, seed = 0) {
   const rk = id => { if (!seed) return 0; let h = seed * 2654435761 >>> 0; for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 2246822519) >>> 0; return (h % 1000) / 1000; };
   const n = dim(y, m), hol = d => isHoliday(y, m, d), free = d => dowIdx(y, m, d) >= 5 || hol(d);
   const staff = S.staff.filter(p => !p.test), all = staff.map(p => p.id);
-  const strid = staff.filter(p => !p.byt).map(p => p.id), isStr = id => strid.includes(id);
-  const rr = id => (person(id)?.fond || 160) / 160;
+  const strid = staff.filter(p => !pAt(p.id, y, m).byt).map(p => p.id), isStr = id => strid.includes(id);
+  const rr = id => (pAt(id, y, m)?.fond || 160) / 160;
   let wdays = 0; for (let d = 1; d <= n; d++) if (!free(d)) wdays++;
   const fond = {}, kvP = {}; all.forEach(id => { fond[id] = Math.round(8 * rr(id) * wdays * 10) / 10; kvP[id] = 5.4 * rr(id) * wdays; });
   const H = planHist(y, m), A = {}, conflicts = [];
@@ -2111,7 +2118,7 @@ function planGen(y, m, over = {}, seed = 0) {
     return true;
   };
   // víkend přes přelom měsíce: kdo měl na bytě pátek v minulém měsíci (jen v rámci roku)
-  const prevWho = u => { if (!u.wk || u.ds[0] !== 1 || dowIdx(y, m, 1) === 4 || !m) return null; const pd = dim(y, m - 1); return S.staff.find(p => !p.test && bytOf(p.id, y, m - 1, pd) === u.b)?.id || null; };
+  const prevWho = u => { if (!u.wk || u.ds[0] !== 1 || dowIdx(y, m, 1) === 4 || !m) return null; const pd = dim(y, m - 1); return S.staff.find(p => { if (p.test) return false; const e = getE(p.id, y, m - 1, pd); return isShift(e) && (num(e.byt) || pAt(p.id, y, m - 1).byt) === u.b; })?.id || null; };
   // 1) kmenoví podle rytmu (kdo má napsané volno nebo přání, toho kryje střídač)
   for (const u of units) if (!u.id) {
     const pw = prevWho(u); if (pw && avail(pw, u, 3, true)) { put(u, pw); u.cont = true; continue; }
@@ -2178,7 +2185,7 @@ function planGen(y, m, over = {}, seed = 0) {
   const auto = {}, dovOn = {};
   for (let d = 1; d <= n; d++) dovOn[d] = all.filter(id => req(id, d) === 'dov').length;
   for (const id of Object.keys(autoN).sort((a, b) => autoN[b] - autoN[a])) {
-    const pb = person(id)?.byt, mine = [];
+    const pb = pAt(id, y, m)?.byt, mine = [];
     for (let k = 0; k < autoN[id]; k++) {
       let best = null;
       for (let d = 1; d <= n; d++) {
@@ -2211,16 +2218,16 @@ function planGen(y, m, over = {}, seed = 0) {
 // z přiřazení služeb sestaví záznamy rozpisu; zbytek nepřímé se nedopočítává (jen se ukáže, kolik chybí)
 function planBuild(y, m, A, fond, conflicts, auto = {}, H = null) {
   const n = dim(y, m), free = d => dowIdx(y, m, d) >= 5 || isHoliday(y, m, d);
-  const rr = id => (person(id)?.fond || 160) / 160, fdDay = id => 8 * rr(id);
+  const rr = id => (pAt(id, y, m)?.fond || 160) / 160, fdDay = id => 8 * rr(id);
   let wdays = 0; for (let d = 1; d <= n; d++) if (!free(d)) wdays++;
   H = H || planHist(y, m);
   const E = {}, hours = {}, stat = {}, staff = S.staff.filter(p => !p.test);
   staff.forEach(p => { E[p.id] = {}; hours[p.id] = 0; });
   for (let d = 1; d <= n; d++) for (const b in A[d]) {
-    const id = A[d][b]; if (!E[id]) continue; const p = person(id), f = free(d) || isPraz(y, m, d);
+    const id = A[d][b]; if (!E[id]) continue; const p = pAt(id, y, m), f = free(d) || isPraz(y, m, d);
     const st = f ? '09.00' : PLAN_START[b], en = f ? '21.00' : PLAN_END[st];
     const mon = !f && dowIdx(y, m, d) === 0;
-    E[id][d] = { time: `${st}-${en}`, pvvc: f ? 12 : 7, ps: f ? 0 : mon ? 5 : 3, nahr: 0, byt: +b !== p.byt ? +b : 0, note: '' };
+    E[id][d] = { time: `${st}-${en}`, pvvc: f ? 12 : 7, ps: f ? 0 : mon ? 5 : 3, nahr: 0, byt: +b, note: '' }; // byt vždy, ať platí i po změně v Lidé a byty
   }
   const pre = ymKey(y, m), over = [];
   for (const p of staff) {
@@ -2259,7 +2266,7 @@ function openVolno(y, m) {
   openSheet(`<div id="volBox">${volHTML()}</div>`, () => { const sh = $('#sheetRoot .sheet'); if (sh) sh.dataset.form = '1'; });
 }
 function volHTML() {
-  const E = VOL.edit, { y, m } = E, p = person(E.id), open = volIsOpen(y, m) || isAdmin(), n = dim(y, m);
+  const E = VOL.edit, { y, m } = E, p = pAt(E.id, E.y, E.m), open = volIsOpen(y, m) || isAdmin(), n = dim(y, m);
   let cal = DOW.map(x => `<div class="vh">${x}</div>`).join('') + '<div></div>'.repeat(dowIdx(y, m, 1));
   for (let d = 1; d <= n; d++) {
     const tt = E.days[d]?.t, we = dowIdx(y, m, d) >= 5 || isHoliday(y, m, d);
@@ -2314,7 +2321,7 @@ function openPlan(y, m) {
 const planRe = () => { const b = $('#planBox'); if (b) b.innerHTML = planHTML(); planStore(); };
 function planHTML() {
   const P = UI.plan, { y, m } = P, R = P.res, n = dim(y, m);
-  const people = [...S.staff].sort((a, b) => (a.byt || 9) - (b.byt || 9) || a.name.localeCompare(b.name, 'cs'));
+  const people = [...S.staff].sort((a, b) => (pAt(a.id, y, m).byt || 9) - (pAt(b.id, y, m).byt || 9) || a.name.localeCompare(b.name, 'cs'));
   const got = people.filter(p => volDoc(y, m, p.id));
   const short = id => (person(id)?.name || '?').slice(0, 3);
   let h = `<div class="mhead" style="margin:0 0 6px"><button class="iconbtn" data-act="planMonth" data-dir="-1" aria-label="Předchozí">‹</button><div class="c"><h1 style="font-size:22px">Návrh · ${MONTHS[m]} ${y}</h1><span class="muted small">Uzávěrka volna ${fmtDl(y, m)}${volIsOpen(y, m) ? '' : ' · uzavřeno'}</span></div><button class="iconbtn" data-act="planMonth" data-dir="1" aria-label="Další">›</button></div>
@@ -2326,7 +2333,7 @@ function planHTML() {
     <div class="g2f" style="margin-top:8px"><div class="field"><label for="prazF">Od</label><input id="prazF" type="date" value="${dKey(y, m, 1)}"></div><div class="field"><label for="prazT">Do</label><input id="prazT" type="date" value="${dKey(y, m, 1)}"></div></div>
     <button class="btn small" style="width:100%" data-act="prazAdd">Přidat prázdniny</button></div>
     <div class="card"><b>Rytmus bytů</b><div class="muted small" style="margin:2px 0 6px">Dlouhý týden (Po, Út, Pá–Ne) v prvním týdnu měsíce / krátký (St, Čt). V lichém týdnu má dlouhý skupina B.</div>
-    ${[1, 2, 3, 4, 5].map(b => { const [a, c] = pairOf(b); if (!a) return ''; const L = rhythmWho(b, y, m, [1, 2, 3, 4, 5, 6, 7].find(d => ![2, 3].includes(dowIdx(y, m, d)))); return `<div class="vrow"><span>${bytHi('Byt ' + b)}</span><span><b>${esc(person(L)?.name || '')}</b> <span class="muted small">/ ${esc(person(L === a ? c : a)?.name || '–')}</span></span></div>`; }).join('')}</div>`;
+    ${[1, 2, 3, 4, 5].map(b => { const [a, c] = pairOf(b, y, m); if (!a) return ''; const L = rhythmWho(b, y, m, [1, 2, 3, 4, 5, 6, 7].find(d => ![2, 3].includes(dowIdx(y, m, d)))); return `<div class="vrow"><span>${bytHi('Byt ' + b)}</span><span><b>${esc(person(L)?.name || '')}</b> <span class="muted small">/ ${esc(person(L === a ? c : a)?.name || '–')}</span></span></div>`; }).join('')}</div>`;
   if (!R) return h + `<button class="btn primary" style="width:100%;margin-top:12px" data-act="planGen">Vytvořit návrh rozpisu</button>
     <p class="muted small" style="margin:8px 2px 20px">Návrh se nikam neuloží, dokud ho nezveřejníš. ${got.length < people.length ? 'Kdo nic neodeslal, počítá se, že volno nechce.' : ''}</p>`;
   const bad = R.conflicts.length, ov = Object.values(R.stat || {}).filter(st => Math.abs(st.prevP) >= .05).length;
@@ -2337,7 +2344,7 @@ function planHTML() {
     const di = dowIdx(y, m, d), hol = isHoliday(y, m, d), sel = P.sel?.d === d;
     rows += `<tr><th style="${hol ? 'color:var(--holidayTxt)' : di >= 5 ? 'color:var(--wkendTxt)' : ''}">${DOW[di]} ${d}.</th>`;
     for (let b = 1; b <= 5; b++) {
-      const id = R.A[d][b], st = id && person(id) && !person(id).byt, man = P.over[d]?.[b], cf = R.conflicts.some(c => c.d === d && c.b === b);
+      const id = R.A[d][b], st = id && person(id) && !pAt(id, y, m).byt, man = P.over[d]?.[b], cf = R.conflicts.some(c => c.d === d && c.b === b);
       rows += `<td class="pc ${st ? 'st' : ''} ${man ? 'man' : ''} ${cf ? 'cf' : ''} ${sel && P.sel.b === b ? 'on' : ''}" style="--bc:${BYTC[b]}" data-act="planCell" data-d="${d}" data-b="${b}">${id ? esc(short(id)) : '—'}</td>`;
     }
     rows += '</tr>';
@@ -2360,7 +2367,7 @@ function planPicker(d, b) {
   const L = [...S.staff].map(p => {
     const t = volT(y, m, p.id, d), bz = busy(p.id);
     const tag = bz ? `slouží na Bytě ${Object.entries(R.A[d]).find(([, x]) => x === p.id)[0]}` : t ? VT[t].l.toLowerCase() : `${fmtH(R.hours[p.id])}/${fmtH(R.fond[p.id])} h`;
-    const rank = (p.id === cur ? -1 : 0) + (bz ? 4 : 0) + (t === 'dov' || t === 'nutne' ? 3 : t === 'prani' ? 2 : 0) + (p.byt === b || !p.byt ? 0 : 1);
+    const rank = (p.id === cur ? -1 : 0) + (bz ? 4 : 0) + (t === 'dov' || t === 'nutne' ? 3 : t === 'prani' ? 2 : 0) + (pAt(p.id, y, m).byt === b || !pAt(p.id, y, m).byt ? 0 : 1);
     return { p, tag, rank, dim: bz || t === 'dov' || t === 'nutne' };
   }).sort((a, c) => a.rank - c.rank || a.p.name.localeCompare(c.p.name, 'cs'));
   return `<div class="muted small" style="margin-bottom:6px">${d}. ${m + 1}. · Byt ${b} – kdo tam bude?</div>${dowIdx(y, m, d) >= 4 ? `<div class="seg" style="margin:0 0 8px"><button class="${UI.plan.wkAll !== false ? 'on' : ''}" data-act="planWk" data-v="1">Celý víkend Pá–Ne</button><button class="${UI.plan.wkAll === false ? 'on' : ''}" data-act="planWk" data-v="0">Jen tento den</button></div>` : ''}<div class="pchips">${L.map(x => `<button class="pchip ${x.p.id === cur ? 'ok' : ''} ${x.dim ? 'dim' : ''}" data-act="planPick" data-id="${x.p.id}">${esc(x.p.name)} <small>${esc(x.tag)}</small></button>`).join('')}</div>`;
@@ -2459,7 +2466,7 @@ async function xlsxBuild(y, m, E, fond = {}, stat = null) {
         if (e.time) put(1, e.time);
         if (e.note && e.note !== 'D') put(2, e.note);
         if (num(e.pvvc)) put(3, num(e.pvvc)); if (num(e.ps)) put(4, num(e.ps)); if (num(e.nahr)) put(5, num(e.nahr));
-        if (e.byt) put(6, `${e.byt}.`);
+        if (e.byt && num(e.byt) !== pAt(p.id, y, m).byt) put(6, `${e.byt}.`);
       }
       // řádek 45 Převod: přímá (sloupec PVVČ) a nepřímá (sloupec náhr / práce souv.) – odpracováno − kvóta
       if (p && stat?.[p.id]) { const st = stat[p.id]; for (const [o, v] of [[3, st.prevP], [5, st.prevN]]) { const c = at.get((b.day + o) + ':45'); if (c) set.set((b.day + o) + ':45', { v: Math.round(v * 10) / 10 }); } }
