@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1C1B20">
+<script>(function(){try{var t=localStorage.getItem("ddTheme")||"auto",l=t==="light"||(t==="auto"&&matchMedia("(prefers-color-scheme: light)").matches);document.documentElement.dataset.theme=l?"light":"dark";}catch(e){}})();</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,6 +21,18 @@
   --wkend:#26231F; --wkendTxt:#E2B865; --holiday:#3A2A22; --holidayTxt:#FF9B6B;
   --safe-top:env(safe-area-inset-top); --safe-bot:env(safe-area-inset-bottom);
 }
+html[data-theme="light"]{--bg:#F4F3EF;--bg2:#EAE8E2;--card:#FFFFFF;--card2:#EFEDE8;--line:#E1DED6;--nav:#FFFFFF;--text:#1D1C21;--muted:#6D6A75;--soft:#3B3943;
+  --amber:#E8A21C;--blue:#2F6FDB;--teal:#16A093;--violet:#7B5CE0;--pink:#D6467C;--green:#2E9E50;--red:#E0453F;
+  --wkend:#FBF2DE;--wkendTxt:#A66B00;--holiday:#FCE6DA;--holidayTxt:#C9531B;color-scheme:light}
+html[data-theme="light"] .hero{background:#FFF4DC;border-color:#EFD49A}
+html[data-theme="light"] .btn.danger,html[data-theme="light"] .autherr,html[data-theme="light"] .tk-st.no{background:#FCE3E3;color:#B8312B}
+html[data-theme="light"] .flat.missing,html[data-theme="light"] .track.empty{border-color:#F0B4B4;background:#FDECEC}
+html[data-theme="light"] .track{background:#ECEAE4}html[data-theme="light"] .flats .track.odd{background:#E3E0D9}
+html[data-theme="light"] .notif.unread{background:#F2F0EA}
+html[data-theme="light"] nav.tabs{background:rgba(255,255,255,.96)!important;box-shadow:0 -1px 0 #E1DED6}
+html[data-theme="light"] .sheet{background:#FFFFFF}html[data-theme="light"] .sheet .card{background:#F6F5F1}
+html[data-theme="light"] .bytc{filter:brightness(.72) saturate(1.25)}
+html[data-theme="light"] .chv-acts button,html[data-theme="light"] .sw-b,html[data-theme="light"] .emo-b{box-shadow:0 1px 4px rgba(0,0,0,.12)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 input,select,textarea{font-size:16px!important}
@@ -445,8 +458,11 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.41';
+const VERSION = '2.42';
 const CHANGELOG = [
+  { v: '2.42', date: '3. 12. 2026', items: [
+    'Světlý režim: Profil → Vzhled – Podle telefonu (výchozí), Světlý nebo Tmavý'
+  ]},
   { v: '2.41', date: '3. 12. 2026', items: [
     'Kalendář: odběr služeb v iPhonu nebo Google kalendáři (tajná adresa, sama se aktualizuje), stažení jednorázově, kopírování adresy a její zneplatnění'
   ]},
@@ -1547,6 +1563,16 @@ function monthBanner() {
 function shiftTitle(e) { const t = fmtTime(e.time); if (t) return t; if (isShift(e)) return e.note || `${fmtH(num(e.pvvc))} h přímá`; const k = kindOf(e); return k === 'S' ? 'Související práce' : k === 'N' ? 'Náhrada' : (e.note === 'x' ? '×' : (e.note || '')); }
 const BYTC = { 1: '#FF9F43', 2: '#5FD38D', 3: '#5B9BFF', 4: '#F7D046', 5: '#FF6B6B' };
 const bytCol = b => BYTC[b] || 'var(--teal)';
+// vzhled: auto (podle telefonu) / light / dark
+const THEME_KEY = 'ddTheme';
+const themePref = () => { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } };
+function themeApply() {
+  const t = themePref(), light = t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#F4F3EF' : '#1C1B20');
+}
+themeApply(); try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', themeApply); } catch (e) {}
+const THEME_L = { auto: 'Podle telefonu', light: 'Světlý', dark: 'Tmavý' };
 // zvýrazní „Byt N“ v (už escapovaném) textu barvou bytu
 const bytHi = h => String(h).replace(/Byt ([1-5])\b/g, (x, n) => `<span class="bytc" style="--bc:${BYTC[n]}">${x}</span>`);
 function shiftSub(e, p) {
@@ -1924,6 +1950,7 @@ function renderMoreTail() {
   return `<div class="label">Nastavení</div>
     <div class="list">
       <button class="li" data-act="enableNotif"><span class="grow">Oznámení a odznak na ikoně<div class="sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Zapnuto – klepni pro obnovení na tomto zařízení' : 'Klepni pro zapnutí notifikací') : 'Funguje po instalaci na plochu'}</div></span><span class="muted">›</span></button>
+      <button class="li" data-act="themePick"><span class="grow">Vzhled<div class="sub">${THEME_L[themePref()]}</div></span><span class="muted">›</span></button>
       ${isAdmin() ? `<button class="li" data-act="pickme_open"><span class="grow">Zobrazit jako<div class="sub">Pohled vybraného vychovatele (jen správce)</div></span><span class="muted">›</span></button>` : ''}
       <button class="li" data-act="authOut"><span class="grow">Odhlásit se<div class="sub">${esc(CLOUD.email)}${isAdmin() ? ' · správce' : ''}</div></span><span class="muted">›</span></button>
     </div>
@@ -3625,6 +3652,8 @@ document.addEventListener('click', ev => {
       localStorage.setItem(TEST_KEY, v.trim()); location.reload(); break;
     }
     case 'calOpen': calOpen(); break;
+    case 'themePick': openSheet(`<h3>Vzhled</h3><div class="stack" style="gap:8px;margin-top:10px">${Object.entries(THEME_L).map(([k, l]) => `<button class="li" data-act="themeSet" data-v="${k}" style="border-radius:14px;background:var(--card)"><span class="grow"><b>${l}</b>${k === 'auto' ? '<div class="sub">Světlý přes den, tmavý večer – podle nastavení iPhonu</div>' : ''}</span>${themePref() === k ? '<span style="color:var(--amber)">✓</span>' : ''}</button>`).join('')}</div>`); break;
+    case 'themeSet': try { localStorage.setItem(THEME_KEY, el.dataset.v); } catch (e) {} themeApply(); closeSheet(); render(); break;
     case 'calCopy': { const u = calUrl(); (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast('Adresa zkopírována'), () => { prompt('Zkopíruj adresu:', u); }); break; }
     case 'calRenew': if (el.dataset.sure) { calEnsure(true).then(() => { calSheet(); toast('Nová adresa – starý odběr přestane fungovat. Přidej kalendář znovu.'); }).catch(e => { console.warn(e); toast('Nepovedlo se'); }); } else { el.dataset.sure = '1'; el.textContent = 'Opravdu? Starý odběr přestane fungovat – klepni znovu'; } break;
     case 'mevNew': closeSheet(); setTimeout(() => openMyEvent(el.dataset.date || null), 60); break;
