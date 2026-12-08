@@ -458,8 +458,9 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.46';
+const VERSION = '2.47';
 const CHANGELOG = [
+  { v: '2.47', date: '8. 12. 2026', items: ['Jednotná hlavička: na Směnách, Bytech, Akcích i v Chatu je vpravo nahoře vždy kalendář a profil na stejném místě'] },
   { v: '2.46', date: '3. 12. 2026', items: ['Návrh rozpisu od února 2027: Petrášová kmenová na Bytě 5 místo Bartoňka, Bartoněk střídač na půl úvazku'] },
   { v: '2.45', date: '3. 12. 2026', items: ['Návrh rozpisu: prázdniny – ve všední dny služba 12+0 (9–21) bez porady; zadávají se v návrhu rozpisu, únor 2027 (22.–26. 2.) je předvyplněný'] },
   { v: '2.44', date: '3. 12. 2026', items: ['Návrh rozpisu: nejvýš 5 služeb v jednom týdnu Po–Ne'] },
@@ -1017,6 +1018,8 @@ const admRead = () => { try { return JSON.parse(localStorage.getItem(ADM_READ) |
 function admMark(ids) { const r = admRead(); ids.forEach(id => { if (!r.includes(id)) r.push(id); }); try { localStorage.setItem(ADM_READ, JSON.stringify(r.slice(-500))); } catch (e) {} }
 const isRead = n => n.read || (CLOUD.admin && S.me !== CLOUD.myStaff && admRead().includes(n.id));
 const unreadCount = () => myNotifs().filter(n => !isRead(n)).length;
+// pravý horní roh všech hlavních obrazovek: kalendář, profil
+const topBtns = () => `<div class="row"><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>${profBtn()}</div>`;
 function profBtn() {
   const p = S.me ? person(S.me) : null;
   if (!p && CLOUD.adminOnly) return `<button class="iconbtn profbtn" data-act="tab" data-tab="more" aria-label="Profil správce"><span class="chav" style="background:var(--violet)">SP</span></button>`;
@@ -1204,7 +1207,7 @@ function renderSwaps() {
   // všechny nadcházející akce, ke kterým ještě nikdo nevzal doprovod (vidí všichni)
   const HL = openEvents().filter(ev => ev.by !== meId && !hiddenEv().includes(ev.id));
   return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Akce a výměny</h1></div>
-    ${profBtn()}</header>
+    ${topBtns()}</header>
     ${N.length ? `<div class="label">Oznámení – výměny a akce</div><div class="stack" style="gap:8px">${N.map(notifItem).join('')}</div>` : ''}
     ${HL.length ? `<div class="row" style="justify-content:space-between;align-items:center"><div class="label">Hledá se doprovod (${HL.length})</div>${isAdmin() ? '<button class="btn small" data-act="notifyOpen">📣 Upozornit všechny</button>' : ''}</div><div class="stack" style="gap:8px">${HL.map(ev => evCard(ev, true, true)).join('')}</div>` : ''}
     ${MA.length ? `<div class="label">Moje akce</div><div class="stack" style="gap:8px">${MA.map(ev => evCard(ev, true)).join('')}</div>` : ''}
@@ -1642,8 +1645,7 @@ function renderHome() {
       <span class="h" style="color:${KIND[k].c}">${hoursOf(e) ? fmtH(hoursOf(e)) + ' h' : ''}</span></button>`;
   }).join('');
   return `<div class="homeTop"><header class="top"><div><div class="eyebrow">Služby DD Boskovice · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídá'}</div><h1>Moje směny</h1></div>
-    <div class="row"><button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
-    ${profBtn()}</div></header>${volBanner()}${hero}
+    ${topBtns()}</header>${volBanner()}${hero}
 </div>
     <div class="stack" style="gap:8px;padding-bottom:60vh">${rows || '<div class="empty">Žádné služby.</div>'}</div>`;
 }
@@ -1739,7 +1741,7 @@ function renderFlats() {
     const sep = dd === 1 ? `<span class="msep">${MONTHS[mm]}</span>` : '';
     return `${sep}<button class="dbtn ${cls}" data-act="fday" data-date="${yy}-${mm}-${dd}"><small>${DOW[di]}</small><b>${dd}</b></button>`;
   }).join('');
-  return `<div class="stickytop"><div class="titlerow"><h1 class="apptitle">Služby DD Boskovice</h1><div class="row">${profBtn()}<button class="iconbtn" data-act="tab" data-tab="month" aria-label="Měsíční kalendář"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button></div></div><div class="daystrip" id="strip">${items}</div></div><div id="flatBody">${flatBody(y, m, d)}</div>`;
+  return `<div class="stickytop"><header class="top" style="padding:12px 20px 8px"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Byty</h1></div>${topBtns()}</header><div class="daystrip" id="strip">${items}</div></div><div id="flatBody">${flatBody(y, m, d)}</div>`;
 }
 function flatBody(y, m, d) {
   const F = flatsFor(y, m, d);
@@ -3416,7 +3418,7 @@ function renderChat() {
   }
   chSyncDays();
   const days = Object.keys(CH.dayUnsubs).sort(), as = chAs();
-  if (as) return head('Chat', profBtn()) + (CLOUD.testView ? `<div class="chas"><span>V testovacím pohledu je chat jen ke čtení</span></div>` : `<div class="chas"><span>Náhled jako <b>${esc(chName(as))}</b> – jen ke čtení</span><button class="btn small" data-act="chAsOff" data-v="1">Jako správce</button></div>`)
+  if (as) return head('Chat', topBtns()) + (CLOUD.testView ? `<div class="chas"><span>V testovacím pohledu je chat jen ke čtení</span></div>` : `<div class="chas"><span>Náhled jako <b>${esc(chName(as))}</b> – jen ke čtení</span><button class="btn small" data-act="chAsOff" data-v="1">Jako správce</button></div>`)
     + `<div class="label">Služby</div>` + (days.length ? `<div class="stack" style="gap:8px">${days.map(chDayCard).join('')}</div>` : '<div class="card small muted">Tento vychovatel teď nemá žádnou službu.</div>')
     + `<div class="label">Společné</div>${chRow('vsichni', CH.all)}`
     + `<div class="label">Soukromé zprávy</div><div class="card small muted">Soukromé zprávy vychovatele zůstávají soukromé i v náhledu.</div>`
@@ -3428,7 +3430,7 @@ function renderChat() {
   const item = tid => tid === 'vsichni' ? chSw('vsichni', chRow('vsichni', CH.all), false) : chIsDay(tid) ? chSw(tid, chDayCard(tid), false) : chSw(tid, chRow(tid, CH.threads[tid]), true);
   const pinned = ['vsichni', ...days, ...dms.map(([id]) => id)].filter(isPin).sort((a, b) => pins[b] - pins[a]);
   const dU = days.filter(t => !isPin(t)), mU = dms.filter(([id]) => !isPin(id));
-  return head('Chat', profBtn()) + asBar
+  return head('Chat', topBtns()) + asBar
     + (pinned.length ? `<div class="label">Připnuté</div><div class="stack" style="gap:8px">${pinned.map(item).join('')}</div>` : '')
     + (dU.length || !days.length ? `<div class="label">Služby</div>` + (dU.length ? `<div class="stack" style="gap:8px">${dU.map(item).join('')}</div>` : '<div class="card small muted">Teď nemáš žádnou službu. Vlákno služby se objeví den předem.</div>') : '')
     + (isPin('vsichni') ? '' : `<div class="label">Společné</div>${item('vsichni')}`)
