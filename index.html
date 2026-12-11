@@ -458,8 +458,9 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.48';
+const VERSION = '2.49';
 const CHANGELOG = [
+  { v: '2.49', date: '11. 12. 2026', items: ['Návrh rozpisu: místo max 5 služeb v týdnu Po–Ne platí max 5 služeb v jakýchkoli 7 dnech po sobě'] },
   { v: '2.48', date: '11. 12. 2026', items: ['Volno: nový požadavek „Chci službu“ (jen Po–Čt, byt určí plán)', 'Návrh rozpisu se snaží službu dát právě ten den: kmenovému na jeho bytě, když kolega podle rytmu chce volno; střídači na volný byt podle pořadí zadání', 'Když přání služby nejde splnit, ukáže se správci v návrhu'] },
   { v: '2.47', date: '8. 12. 2026', items: ['Jednotná hlavička: na Směnách, Bytech, Akcích i v Chatu je vpravo nahoře vždy kalendář a profil na stejném místě'] },
   { v: '2.46', date: '3. 12. 2026', items: ['Návrh rozpisu od února 2027: Petrášová kmenová na Bytě 5 místo Bartoňka, Bartoněk střídač na půl úvazku'] },
@@ -2094,8 +2095,8 @@ function planGen(y, m, over = {}, seed = 0) {
   const worksX = (id, d) => { if (d >= 1 && d <= n) return works(id, d); const dt = new Date(y, m, d); return dt.getFullYear() === y && isShift(getE(id, y, dt.getMonth(), dt.getDate())); };
   const runAround = (id, ds) => { const a = ds[0], b = ds[ds.length - 1]; let k = b - a + 1; for (let x = a - 1; x > a - 9 && worksX(id, x); x--) k++; for (let x = b + 1; x < b + 9 && worksX(id, x); x++) k++; return k; };
   const hasWk = (id, w) => [4, 5, 6].some(k => { const dt = new Date(Date.UTC(2024, 0, 1) + (w * 7 + k) * 864e5), yy = dt.getUTCFullYear(), mm = dt.getUTCMonth(), dd = dt.getUTCDate(); if (yy !== y) return false; return mm === m ? works(id, dd) : isShift(getE(id, yy, mm, dd)); });
-  // počet služeb v týdnu Po–Ne, do kterého patří den d (i přes přelom měsíce v rámci roku) – nejvýš 5
-  const wkCount = (id, d) => { const mo = d - dowIdx(y, m, d); let k = 0; for (let x = mo; x < mo + 7; x++) if (worksX(id, x)) k++; return k; };
+  // nejvýš 5 služeb v jakýchkoli 7 dnech po sobě (klouzavé okno, i přes přelom měsíce v rámci roku)
+  const win7 = (id, s0, extra = []) => { let k = 0; for (let x = s0; x < s0 + 7; x++) if (worksX(id, x) || extra.includes(x)) k++; return k; };
   // celky: Pá–So–Ne na bytě jedním člověkem, ostatní dny jednotlivě
   let units = [];
   for (let b = 1; b <= 5; b++) for (let d = 1; d <= n; d++) {
@@ -2118,7 +2119,7 @@ function planGen(y, m, over = {}, seed = 0) {
   const avail = (id, u, lim = 3, wkEx = false, wishOk = false) => {
     if (u.ds.some(d => hard(id, d) || works(id, d) || (!wishOk && wish(id, d)))) return false;
     if (runAround(id, u.ds) > lim) return false;
-    if (u.ds.some(d => wkCount(id, d) + u.ds.filter(x => absWk(x) === absWk(d)).length > 5)) return false;
+    if (u.ds.some(d => { for (let s0 = d - 6; s0 <= d; s0++) if (win7(id, s0, u.ds) > 5) return true; return false; })) return false;
     if (u.wk && !wkEx) { const w = absWk(u.ds[0]); if (hasWk(id, w - 1) || hasWk(id, w + 1)) return false; }
     return true;
   };
@@ -2224,7 +2225,7 @@ function planGen(y, m, over = {}, seed = 0) {
     const L = runAround(id, Array.from({ length: e - d + 1 }, (_, i) => d + i)); if (L <= 3) continue;
     const b = +Object.keys(A[d]).find(bb => A[d][bb] === id); if (!conflicts.some(c => c.id === id && c.d >= d && c.d <= e)) conflicts.push({ d, b, id, msg: L === 4 ? '4 dny za sebou – výjimka' : `${L} dní za sebou` });
   }
-  for (const id of all) for (let d = 1; d <= n; d++) if ((dowIdx(y, m, d) === 0 || d === 1) && works(id, d) !== undefined) { const k = wkCount(id, d); if (k > 5) { let x = d; while (x <= n && !works(id, x)) x++; const b = x <= n ? +Object.keys(A[x]).find(bb => A[x][bb] === id) : 0; if (!conflicts.some(c => c.id === id && absWk(c.d) === absWk(d) && /v týdnu/.test(c.msg))) conflicts.push({ d: Math.min(x, n), b, id, msg: `${k} služeb v týdnu (max 5)` }); } }
+  for (const id of all) for (let d = 1; d <= n; d++) { if (!works(id, d)) continue; let worst = 0; for (let s0 = d - 6; s0 <= d; s0++) worst = Math.max(worst, win7(id, s0)); if (worst > 5 && !conflicts.some(c => c.id === id && /v 7 dnech/.test(c.msg) && d - c.d < 7)) { const b = +Object.keys(A[d]).find(bb => A[d][bb] === id); conflicts.push({ d, b, id, msg: `${worst} služeb v 7 dnech (max 5)` }); } }
   for (const u of units.filter(x => x.wk)) { const id = u.id; if (id && hasWk(id, absWk(u.ds[0]) - 1) && !conflicts.some(c => c.id === id && c.d === u.ds[0])) conflicts.push({ d: u.ds[0], b: u.b, id, msg: 'dva víkendy po sobě – výjimka' }); }
   for (let d = 1; d <= n; d++) if (dowIdx(y, m, d) === 4 || (d === 1 && dowIdx(y, m, d) > 4)) for (let b = 1; b <= 5; b++) {
     const ds = []; for (let x = d; x <= n && dowIdx(y, m, x) >= 4; x++) { ds.push(x); if (dowIdx(y, m, x) === 6) break; }
