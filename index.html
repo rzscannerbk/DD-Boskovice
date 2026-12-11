@@ -297,7 +297,7 @@ nav.tabs button.on{color:var(--amber);font-weight:700}
 .chv-pin{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:var(--card);padding:8px 14px;text-align:left;color:var(--text)}
 .chv-pin svg{color:var(--blue);flex:none}.chv-pin span{display:flex;flex-direction:column;min-width:0;font-size:13px}.chv-pin span b{font-size:12px;color:var(--blue)}.chv-pin span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chv-bub.flash{animation:chFlash 1.3s ease}@keyframes chFlash{0%,60%{box-shadow:0 0 0 3px var(--amber)}100%{box-shadow:none}}
-.vseg{margin:0 0 10px}.vseg button.on{background:color-mix(in srgb,var(--vc) 24%,var(--card2));color:var(--text);box-shadow:inset 0 0 0 1.5px var(--vc)}
+.vseg{margin:0 0 10px;flex-wrap:wrap;gap:3px}.vseg button{flex:1 1 calc(50% - 3px)}.vseg button.on{background:color-mix(in srgb,var(--vc) 24%,var(--card2));color:var(--text);box-shadow:inset 0 0 0 1.5px var(--vc)}
 .vcal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.vcal .vh{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px}
 .vd{height:48px;border:0;border-radius:11px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:600;gap:2px;padding:0}
 .vd.we{background:var(--wkend);color:var(--wkendTxt)}.vd i{width:6px;height:6px;border-radius:3px;background:var(--b4,#F7D046)}
@@ -458,8 +458,9 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.47';
+const VERSION = '2.48';
 const CHANGELOG = [
+  { v: '2.48', date: '11. 12. 2026', items: ['Volno: nový požadavek „Chci službu“ (jen Po–Čt, byt určí plán)', 'Návrh rozpisu se snaží službu dát právě ten den: kmenovému na jeho bytě, když kolega podle rytmu chce volno; střídači na volný byt podle pořadí zadání', 'Když přání služby nejde splnit, ukáže se správci v návrhu'] },
   { v: '2.47', date: '8. 12. 2026', items: ['Jednotná hlavička: na Směnách, Bytech, Akcích i v Chatu je vpravo nahoře vždy kalendář a profil na stejném místě'] },
   { v: '2.46', date: '3. 12. 2026', items: ['Návrh rozpisu od února 2027: Petrášová kmenová na Bytě 5 místo Bartoňka, Bartoněk střídač na půl úvazku'] },
   { v: '2.45', date: '3. 12. 2026', items: ['Návrh rozpisu: prázdniny – ve všední dny služba 12+0 (9–21) bez porady; zadávají se v návrhu rozpisu, únor 2027 (22.–26. 2.) je předvyplněný'] },
@@ -1986,11 +1987,11 @@ function renderMore() {
 }
 
 /* ---------- volno a návrh rozpisu ----------
-   volno/{RRRR-MM}_{id} = { staff, ym, days: { d: { t: 'prani'|'nutne'|'dov', at } }, note, at }
+   volno/{RRRR-MM}_{id} = { staff, ym, days: { d: { t: 'prani'|'nutne'|'dov'|'sluz', at } }, note, at }
    meta/plan = { phase: { byt: id, který má „dlouhý“ týden v sudém týdnu } }
    kmenoví: krátký týden St+Čt, dlouhý Po+Út+Pá+So+Ne; střídači kryjí díry */
 const VOL = { docs: {}, plan: null, edit: null, t: 'prani' };
-const VT = { prani: { l: 'Přání volna', s: 'PŘÁNÍ', c: 'var(--blue)' }, nutne: { l: 'Volno nutně', s: 'NUTNĚ', c: 'var(--violet)' }, dov: { l: 'Dovolená', s: 'DOV', c: 'var(--green)' } };
+const VT = { prani: { l: 'Přání volna', s: 'PŘÁNÍ', c: 'var(--blue)' }, nutne: { l: 'Volno nutně', s: 'NUTNĚ', c: 'var(--violet)' }, dov: { l: 'Dovolená', s: 'DOV', c: 'var(--green)' }, sluz: { l: 'Chci službu', s: 'SLUŽBA', c: 'var(--teal)' } };
 const PLAN_START = { 1: '12.30', 2: '11.30', 3: '12.00', 4: '12.30', 5: '11.30' };
 const PLAN_END = { '11.30': '21.00', '12.00': '21.30', '12.30': '22.00' };
 const PLAN_KEY = 'ddPlanDraft';
@@ -2086,6 +2087,8 @@ function planGen(y, m, over = {}, seed = 0) {
   const req = (id, d) => volT(y, m, id, d);
   const hard = (id, d) => { const t = req(id, d); return t === 'nutne' || t === 'dov'; };
   const wish = (id, d) => req(id, d) === 'prani';
+  const want = (id, d) => req(id, d) === 'sluz' && dowIdx(y, m, d) < 4 && !hol(d);
+  const wantAt = (id, d) => volDoc(y, m, id)?.days?.[d]?.at || 0;
   const works = (id, d) => d >= 1 && d <= n && Object.values(A[d]).includes(id);
   // sousední dny z jiného měsíce téhož roku podle uloženého rozpisu (přes Nový rok se nenavazuje)
   const worksX = (id, d) => { if (d >= 1 && d <= n) return works(id, d); const dt = new Date(y, m, d); return dt.getFullYear() === y && isShift(getE(id, y, dt.getMonth(), dt.getDate())); };
@@ -2121,6 +2124,14 @@ function planGen(y, m, over = {}, seed = 0) {
   };
   // víkend přes přelom měsíce: kdo měl na bytě pátek v minulém měsíci (jen v rámci roku)
   const prevWho = u => { if (!u.wk || u.ds[0] !== 1 || dowIdx(y, m, 1) === 4 || !m) return null; const pd = dim(y, m - 1); return S.staff.find(p => { if (p.test) return false; const e = getE(p.id, y, m - 1, pd); return isShift(e) && (num(e.byt) || pAt(p.id, y, m - 1).byt) === u.b; })?.id || null; };
+  // 0) „chci službu“ kmenového: na svém bytě ve dni, kdy podle rytmu slouží kolega a ten má volno, přání volna nebo dovolenou
+  const wants = []; for (const id of all) for (let d = 1; d <= n; d++) if (want(id, d)) wants.push({ id, d });
+  wants.sort((a, b) => (isStr(a.id) - isStr(b.id)) || wantAt(a.id, a.d) - wantAt(b.id, b.d));
+  for (const w of wants) if (!isStr(w.id)) {
+    const pb = pAt(w.id, y, m).byt, u = units.find(x => !x.id && !x.wk && x.b === pb && x.ds[0] === w.d); if (!u) continue;
+    const r = rhythmWho(pb, y, m, w.d); if (r && r !== w.id && !hard(r, w.d) && !wish(r, w.d)) continue;
+    if (avail(w.id, u)) { put(u, w.id); u.want = true; }
+  }
   // 1) kmenoví podle rytmu (kdo má napsané volno nebo přání, toho kryje střídač)
   for (const u of units) if (!u.id) {
     const pw = prevWho(u); if (pw && avail(pw, u, 3, true)) { put(u, pw); u.cont = true; continue; }
@@ -2138,6 +2149,11 @@ function planGen(y, m, over = {}, seed = 0) {
   for (const id of cand) { const k = 4 - reqDov(id), h = k * 5.4 * rr(id); if (need < h - .01) continue; autoN[id] = k; need -= h; }
   { const ex = Object.keys(autoN).sort((a, b) => fairDov(a) - fairDov(b) || volW(b) - volW(a)); for (let i = 0; ex.length && i < 300; i++) { const id = ex[i % ex.length], h = 5.4 * rr(id); if (need < h * .5) break; autoN[id]++; need -= h; } }
   const T = {}; all.forEach(id => T[id] = kvP[id] - 5.4 * rr(id) * (reqDov(id) + (autoN[id] || 0)));
+  // 2b) „chci službu“ střídače: volný byt ten den, podle pořadí zadání
+  for (const w of wants) if (isStr(w.id) && !works(w.id, w.d)) {
+    const u = units.filter(x => !x.id && !x.wk && x.ds[0] === w.d && avail(w.id, x)).sort((a, b) => a.b - b.b)[0];
+    if (u) { put(u, w.id); u.want = true; }
+  }
   // 3) díry obsadit střídači: víkendy napřed, pak po dnech; nejdřív bez výjimek, pak s označením
   const wkF = id => ((H[id]?.wk || 0) + wkN[id]) / rr(id), holF = id => ((H[id]?.hol || 0) + holN[id]) / rr(id);
   const score = (id, u) => (u.wk ? wkF(id) * 40 : 0) + (u.ds.some(hol) ? holF(id) * 40 : 0) + (sP[id] - T[id]) / rr(id) + rk(id + u.ds[0] + u.b) * 6;
@@ -2159,11 +2175,11 @@ function planGen(y, m, over = {}, seed = 0) {
     for (let guard = 0; guard < 400; guard++) {
       let best = null; const j0 = J();
       for (const u of units) {
-        if (!u.id || u.fixed || u.cont || flagged.has(u.ds[0] + ':' + u.b)) continue;
+        if (!u.id || u.fixed || u.cont || u.want || flagged.has(u.ds[0] + ':' + u.b)) continue;
         const K = u.id, kRh = rhythmWho(u.b, y, m, u.ds[0]);
         take(u);
         const C = [...strid, ...(isStr(K) && kRh && !isStr(kRh) ? [kRh] : [])].filter(id => id !== K && avail(id, u));
-        for (const X of C) { put(u, X); const g = j0 - J() + (isStr(X) ? 0 : 3) - (u.wk && !isStr(K) && isStr(X) ? 700 : 0) + rk(X + u.ds[0] + u.b) * 4; take(u); if (g > 2 && (!best || g > best.g)) best = { u, X, g }; }
+        for (const X of C) { put(u, X); const g = j0 - J() + (isStr(X) ? 0 : 3) + (u.ds.some(d => want(X, d)) ? 8 : 0) - (u.wk && !isStr(K) && isStr(X) ? 700 : 0) + rk(X + u.ds[0] + u.b) * 4; take(u); if (g > 2 && (!best || g > best.g)) best = { u, X, g }; }
         put(u, K);
       }
       if (!best) break;
@@ -2214,6 +2230,7 @@ function planGen(y, m, over = {}, seed = 0) {
     const ds = []; for (let x = d; x <= n && dowIdx(y, m, x) >= 4; x++) { ds.push(x); if (dowIdx(y, m, x) === 6) break; }
     const ids = new Set(ds.map(x => A[x][b]).filter(Boolean)); if (ids.size > 1 && !has(d, b)) conflicts.push({ d, b, id: null, msg: `víkend ${ds[0]}.–${ds[ds.length - 1]}. nemá jednoho vychovatele` });
   }
+  for (const w of wants) if (!works(w.id, w.d)) conflicts.push({ d: w.d, b: 0, id: w.id, msg: 'přání služby nešlo splnit' });
   conflicts.sort((a, b) => a.d - b.d || a.b - b.b);
   return planBuild(y, m, A, fond, conflicts, auto, H);
 }
@@ -2281,7 +2298,7 @@ function volHTML() {
     <div class="muted small" style="margin:2px 0 10px">${esc(p.name)} · ${p.byt ? bytHi('Byt ' + p.byt) : 'střídající'} · ${volIsOpen(y, m) ? `odevzdat do <b>${fmtDl(y, m)}</b>` : '<b style="color:var(--pink)">uzávěrka proběhla</b> – změny už jen přes správce'}</div>
     ${open ? `<div class="seg vseg">${Object.entries(VT).map(([k, v]) => `<button class="${VOL.t === k ? 'on' : ''}" style="--vc:${v.c}" data-act="volType" data-t="${k}">${v.l}</button>`).join('')}</div>` : ''}
     <div class="vcal">${cal}</div>
-    <p class="muted small" style="margin:8px 2px 0">${p.byt ? 'Žlutá tečka = tvoje služba podle rytmu krátký/dlouhý týden. ' : ''}Vyber typ a klepni na den, dalším klepnutím ho zrušíš. ${p.byt ? 'Kmenoví mají u přání přednost.' : 'U přání rozhoduje pořadí, v jakém je zadáte.'}</p>
+    <p class="muted small" style="margin:8px 2px 0">${p.byt ? 'Žlutá tečka = tvoje služba podle rytmu krátký/dlouhý týden. ' : ''}Vyber typ a klepni na den, dalším klepnutím ho zrušíš. ${p.byt ? 'Kmenoví mají u přání přednost.' : 'U přání rozhoduje pořadí, v jakém je zadáte.'} „Chci službu“ jen Po–Čt, byt určí plán.</p>
     ${sum ? `<div class="card" style="margin-top:10px">${sum}</div>` : ''}
     <div class="field" style="margin-top:10px"><textarea id="volNote" rows="2" placeholder="Poznámka pro správce (nepovinné)" ${open ? '' : 'disabled'}>${esc(E.note)}</textarea></div>
     ${open ? `<div class="actions"><button class="btn" data-act="close">Zavřít</button><button class="btn primary" data-act="volSave">${sent ? 'Uložit změny' : 'Odeslat'}</button></div>` : ''}
@@ -2290,6 +2307,10 @@ function volHTML() {
 const volRe = () => { const n = $('#volNote'); if (n) VOL.edit.note = n.value; const b = $('#volBox'); if (b) b.innerHTML = volHTML(); };
 function volDayTap(d) {
   const E = VOL.edit; if (!E) return;
+  if (VOL.t === 'sluz' && E.days[d]?.t !== 'sluz') {
+    if (dowIdx(E.y, E.m, d) >= 4 || isHoliday(E.y, E.m, d)) { toast('Chci službu jde zadat jen Po–Čt (ne ve svátek)'); return; }
+    const pb = pAt(E.id, E.y, E.m).byt; if (pb && rhythmWho(pb, E.y, E.m, d) === E.id) { toast('Ten den máš službu podle rytmu'); return; }
+  }
   if (E.days[d]?.t === VOL.t) delete E.days[d]; else E.days[d] = { t: VOL.t, at: E.days[d]?.at || Date.now() };
   E.dirty = true; volRe();
 }
@@ -2340,7 +2361,7 @@ function planHTML() {
     <p class="muted small" style="margin:8px 2px 20px">Návrh se nikam neuloží, dokud ho nezveřejníš. ${got.length < people.length ? 'Kdo nic neodeslal, počítá se, že volno nechce.' : ''}</p>`;
   const bad = R.conflicts.length, ov = Object.values(R.stat || {}).filter(st => Math.abs(st.prevP) >= .05).length;
   h += `<div class="pstats"><div><b style="color:${R.filled === R.total ? 'var(--green)' : 'var(--pink)'}">${R.filled}/${R.total}</b><span>obsazeno</span></div><div><b style="color:${bad ? 'var(--pink)' : 'var(--green)'}">${bad}</b><span>ke kontrole</span></div><div><b style="color:${ov ? 'var(--amber)' : 'var(--green)'}">${ov}</b><span>odchylka přímé</span></div></div>`;
-  h += R.conflicts.map(c => `<button class="pwarn" data-act="planCell" data-d="${c.d}" data-b="${c.b}"><b>${c.d}. ${m + 1}. · Byt ${c.b}</b> – ${c.id ? `${esc(person(c.id)?.name)}: ${c.msg}` : c.msg}</button>`).join('');
+  h += R.conflicts.map(c => `<button class="pwarn" ${c.b ? `data-act="planCell" data-d="${c.d}" data-b="${c.b}"` : ''}><b>${c.d}. ${m + 1}.${c.b ? ` · Byt ${c.b}` : ''}</b> – ${c.id ? `${esc(person(c.id)?.name)}: ${c.msg}` : c.msg}</button>`).join('');
   let rows = '';
   for (let d = 1; d <= n; d++) {
     const di = dowIdx(y, m, d), hol = isHoliday(y, m, d), sel = P.sel?.d === d;
