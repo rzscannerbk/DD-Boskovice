@@ -24,7 +24,10 @@ async function staffInfo() {
 
 // pošle data-zprávu všem zařízením vybraných lidí; neplatné tokeny smaže
 // zařízení správce v náhledu „Zobrazit jako“ (pole as) dostává i notifikace toho, za koho se dívá
+// vychovatelé s právy správce dostávají i notifikace pro správce – musí odpovídat ADMIN_STAFF v index.html
+const ADMIN_STAFF = ['petrasova'];
 async function push(ids, msg, from, ownOnly) {
+  if (ids.includes('admin')) ids = [...ids, ...ADMIN_STAFF];
   ids = [...new Set(ids.filter(Boolean))];
   if (!ids.length) return;
   const docs = [];

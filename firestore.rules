@@ -4,11 +4,14 @@ service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function email() { return request.auth.token.email.lower(); }
-    function isAdmin() { return signedIn() && email() in ['domovboskovice@gmail.com']; }
     function staffPath() { return /databases/$(db)/documents/meta/staff; }
     // id vychovatele podle e-mailu přihlášeného (null = nikdo)
     function myStaff() { return signedIn() && exists(staffPath()) ? get(staffPath()).data.emails.get(email(), null) : null; }
+    // správce: e-mail správce, nebo vychovatel s právy správce (id v Lidé a byty) – musí odpovídat ADMIN_STAFF v index.html
+    function isAdmin() { return signedIn() && (email() in ['domovboskovice@gmail.com'] || myStaff() in ['petrasova']); }
     function isUser() { return isAdmin() || myStaff() != null; }
+    // za koho přihlášený vystupuje: vychovatel sám za sebe (i když má práva správce), čistý správce jako 'admin'
+    function meId() { return myStaff() != null ? myStaff() : (isAdmin() ? 'admin' : null); }
 
     // lidé, byty a e-maily – čte každý schválený, mění jen správce
     match /meta/staff {
@@ -77,8 +80,8 @@ service cloud.firestore {
 
     // zařízení pro push notifikace – každý zapisuje jen své, čte je jen server (funkce)
     match /pushTokens/{tok} {
-      allow create, update: if isUser() && request.resource.data.staff == (isAdmin() ? 'admin' : myStaff());
-      allow delete: if isUser() && resource.data.staff == (isAdmin() ? 'admin' : myStaff());
+      allow create, update: if isUser() && request.resource.data.staff == meId();
+      allow delete: if isUser() && resource.data.staff == meId();
     }
 
     // odběr kalendáře: tajný token → majitel (čte jen serverová funkce); vlastní token zná jen majitel
@@ -92,21 +95,21 @@ service cloud.firestore {
 
     // vlastní události (soukromé) – vidí a mění jen majitel
     match /myEvents/{id} {
-      allow read: if isUser() && resource.data.owner == (isAdmin() ? 'admin' : myStaff());
-      allow create: if isUser() && request.resource.data.owner == (isAdmin() ? 'admin' : myStaff());
-      allow update: if isUser() && resource.data.owner == (isAdmin() ? 'admin' : myStaff()) && request.resource.data.owner == resource.data.owner;
-      allow delete: if isUser() && resource.data.owner == (isAdmin() ? 'admin' : myStaff());
+      allow read: if isUser() && resource.data.owner == meId();
+      allow create: if isUser() && request.resource.data.owner == meId();
+      allow update: if isUser() && resource.data.owner == meId() && request.resource.data.owner == resource.data.owner;
+      allow delete: if isUser() && resource.data.owner == meId();
     }
 
     // přítomnost v chatu (naposledy aktivní / online) – zapisuje každý jen sebe
     match /presence/{id} {
       allow read: if isUser();
-      allow write: if isUser() && id == (isAdmin() ? 'admin' : myStaff());
+      allow write: if isUser() && id == meId();
     }
 
     // nastavení chatů (ztlumení, připnutí, skrytí) – jen vlastní
     match /chatPrefs/{id} {
-      allow read, write: if isUser() && id == (isAdmin() ? 'admin' : myStaff());
+      allow read, write: if isUser() && id == meId();
     }
 
     // profilové fotky – vidí každý schválený, mění jen majitel nebo správce
@@ -116,8 +119,8 @@ service cloud.firestore {
     }
 
     // chat – společné vlákno „vsichni“, soukromé zprávy dm_<id>_<id> a vlákna služeb d_RRRR-MM-DD
-    // (vlákno služby vidí jen ti, kdo ten den podle rozpisu slouží, a správce); správce vystupuje jako 'admin'
-    function chatMe() { return isAdmin() ? 'admin' : myStaff(); }
+    // (vlákno služby vidí jen ti, kdo ten den podle rozpisu slouží, a správce); čistý správce vystupuje jako 'admin'
+    function chatMe() { return meId(); }
     function isDay(tid) { return tid.matches('d_[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
     function servesOn(tid) {
       let p = tid.split('_')[1].split('-');
