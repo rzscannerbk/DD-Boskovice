@@ -79,7 +79,7 @@ exports.expireSwaps = onSchedule({ schedule: 'every 15 minutes', timeZone: 'Euro
     await d.ref.update({ status: 'expired', decided: now });
     const why = past ? 'termín směny už prošel' : 'nikdo ji do 2 dnů nevyřídil';
     const text = `Žádost o výměnu se zrušila (${why}): ${name(sw.from)} ${dmTxt(sw.fromDate)} ⇄ ${name(sw.to)}${sw.toDate ? ' ' + dmTxt(sw.toDate) : ''}`;
-    for (const to of [sw.from, sw.to].filter(Boolean)) await db.collection('notifs').add({ to, type: 'swap', ref: d.id, text, created: now, read: false });
+    for (const to of [sw.from, sw.to].filter(Boolean)) { const r = db.collection('notifs').doc(); await r.set({ id: r.id, to, type: 'swap', ref: d.id, text, created: now, read: false }); }
   }
 });
 

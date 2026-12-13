@@ -461,8 +461,9 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.51';
+const VERSION = '2.52';
 const CHANGELOG = [
+  { v: '2.52', date: '13. 12. 2026', items: ['Oprava: po automatickém zrušení výměny se vychovateli přestaly ukládat změny („Na tuto změnu nemáš oprávnění“)'] },
   { v: '2.51', date: '13. 12. 2026', items: ['Vše, co vidí jen správce, má žlutý rámeček (nabídka +, Správa a Zobrazit jako v profilu, návrh rozpisu, úpravy dne a fondu, tlačítka správce u výměn a akcí)'] },
   { v: '2.50', date: '13. 12. 2026', items: ['Výměny jen kus za kus; žádost platí 2 dny nebo do termínu služby, pak se sama zruší a oba dostanou notifikaci', 'Správce dostává notifikace o žádostech i provedených výměnách a může výměnu provést, zamítnout nebo vrátit', 'Notifikace: správné nadpisy podle typu, upozornění při změně směny správcem, připomínka služby den předem v 19:00'] },
   { v: '2.49', date: '11. 12. 2026', items: ['Návrh rozpisu: místo max 5 služeb v týdnu Po–Ne platí max 5 služeb v jakýchkoli 7 dnech po sobě'] },
@@ -1351,7 +1352,9 @@ function save() {
       if (path === 'meta/staff') continue;
       if (path.startsWith('roster/')) { const prev = CLOUD.lastSynced[path] ? JSON.parse(CLOUD.lastSynced[path]).lastSwap : undefined; if (!data.lastSwap || data.lastSwap === prev) continue; }
     }
-    batch.set(doc(db, ...path.split('/')), clean(data)); touched.push([path, CLOUD.lastSynced[path]]); CLOUD.lastSynced[path] = j;
+    if (path.startsWith('notifs/') && CLOUD.lastSynced[path] !== undefined) batch.update(doc(db, ...path.split('/')), { read: !!data.read }); // u oznámení smí adresát měnit jen „přečteno“
+    else batch.set(doc(db, ...path.split('/')), clean(data));
+    touched.push([path, CLOUD.lastSynced[path]]); CLOUD.lastSynced[path] = j;
   }
   for (const path of Object.keys(CLOUD.lastSynced)) if (path.startsWith('events/') && !(path in cur)) { batch.delete(doc(db, ...path.split('/'))); touched.push([path, CLOUD.lastSynced[path]]); delete CLOUD.lastSynced[path]; }
   if (!touched.length) return;
@@ -1427,7 +1430,7 @@ function listenNotifs() {
   const { db, collection, query, where, onSnapshot } = FB;
   const me = S.me;
   CLOUD.notifUnsub = onSnapshot(query(collection(db, 'notifs'), where('to', '==', me)), snap => {
-    for (const ch of snap.docChanges()) { const p = 'notifs/' + ch.doc.id; if (ch.type === 'removed') delete CLOUD.lastSynced[p]; else CLOUD.lastSynced[p] = stable(ch.doc.data()); }
+    for (const ch of snap.docChanges()) { const p = 'notifs/' + ch.doc.id; if (ch.type === 'removed') delete CLOUD.lastSynced[p]; else CLOUD.lastSynced[p] = stable({ ...ch.doc.data(), id: ch.doc.id }); }
     const mine = snap.docs.map(d => ({ ...d.data(), id: d.id }));
     S.notifs = [...mine, ...(S.notifs || []).filter(n => n.to !== me && !mine.some(x => x.id === n.id))];
     scheduleRender();
