@@ -461,8 +461,9 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.54';
+const VERSION = '2.55';
 const CHANGELOG = [
+  { v: '2.55', date: '13. 12. 2026', items: ['Návrh rozpisu bez tlačítek Excel a Přehled – Excel se stahuje pod rozpisem týmu u zveřejněného měsíce'] },
   { v: '2.54', date: '13. 12. 2026', items: ['Petrášová má práva správce; jako vychovatelka dál vystupuje sama za sebe (směny, chat, události) a dostává i notifikace pro správce', 'Tlačítka Excel (přehled a původní tabulka) jsou pod rozpisem týmu každého měsíce'] },
   { v: '2.53', date: '13. 12. 2026', items: ['Excel přehled (Den x byt, Den x vychovatel, Požadavky) – v Návrhu rozpisu a pod rozpisem týmu u každého zveřejněného měsíce (správce), tam i původní tabulka'] },
   { v: '2.52', date: '13. 12. 2026', items: ['Oprava: po automatickém zrušení výměny se vychovateli přestaly ukládat změny („Na tuto změnu nemáš oprávnění“)'] },
@@ -2426,7 +2427,7 @@ function planHTML() {
   h += `<div class="card"><b>Fond</b> <span class="muted small">přímá 5,4 h + nepřímá 2,6 h na den úvazku · den dovolené = 5,4 + 2,6</span>${people.filter(p => !p.test).map(p => { const st = R.stat?.[p.id] || {}; const ns = Object.values(R.E[p.id] || {}).filter(e => e.time).length; const okP = Math.abs(st.prevP || 0) < .05, miss = Math.max(0, -(st.prevN || 0));
     return `<div class="vrow"><span>${esc(p.name)}<br><small class="muted">${ns} ${plur(ns, 'služba', 'služby', 'služeb')} · ${st.wk || 0} ${plur(st.wk || 0, 'víkend', 'víkendy', 'víkendů')} · dovolená ${st.dov || 0} ${plur(st.dov || 0, 'den', 'dny', 'dní')}${st.auto ? ` (${st.auto} přidělená)` : ''}${st.esc ? ` · doprovody ${st.esc}` : ''}<br>za rok: dovolená ${st.yDov || 0} · víkendy ${st.yWk || 0} · svátky ${st.yHol || 0}</small></span><span class="small" style="text-align:right;white-space:nowrap">přímá <b style="color:${okP ? 'var(--green)' : 'var(--amber)'}">${fmtH(st.prima || 0)}/${fmtH(st.kvP || 0)}</b>${okP ? '' : `<br><span class="muted">odchylka ${fmtS(st.prevP || 0)}</span>`}<br>nepřímá <b>${fmtH(st.nepr || 0)}/${fmtH(st.kvN || 0)}</b>${miss >= .05 ? `<br><span style="color:var(--amber)">chybí ${fmtH(miss)} h</span>` : ''}</span></div>`; }).join('')}
     <p class="muted small" style="margin:8px 2px 0">Chybějící nepřímá se nedopočítává – doplní se doprovody na akce nebo ručně.</p></div>
-    <div class="actions" style="margin-bottom:24px"><button class="btn" data-act="planGen" data-reset="1">Přegenerovat</button><button class="btn" data-act="planXlsx">Excel</button><button class="btn" data-act="planPrehled">Přehled</button><button class="btn primary" data-act="planPublish">${P.pub ? 'Opravdu přepsat?' : 'Zveřejnit'}</button></div>
+    <div class="actions" style="margin-bottom:24px"><button class="btn" data-act="planGen" data-reset="1">Přegenerovat</button><button class="btn primary" data-act="planPublish">${P.pub ? 'Opravdu přepsat?' : 'Zveřejnit'}</button></div>
     ${P.pub ? `<p class="muted small" style="text-align:center;margin:-16px 0 24px">Na ${MONTHS[m]} už rozpis existuje – druhým klepnutím ho nahradíš.</p>` : ''}`;
   return h;
 }
