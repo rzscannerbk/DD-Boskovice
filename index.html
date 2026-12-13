@@ -458,8 +458,9 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.49';
+const VERSION = '2.50';
 const CHANGELOG = [
+  { v: '2.50', date: '13. 12. 2026', items: ['Výměny jen kus za kus; žádost platí 2 dny nebo do termínu služby, pak se sama zruší a oba dostanou notifikaci', 'Správce dostává notifikace o žádostech i provedených výměnách a může výměnu provést, zamítnout nebo vrátit', 'Notifikace: správné nadpisy podle typu, upozornění při změně směny správcem, připomínka služby den předem v 19:00'] },
   { v: '2.49', date: '11. 12. 2026', items: ['Návrh rozpisu: místo max 5 služeb v týdnu Po–Ne platí max 5 služeb v jakýchkoli 7 dnech po sobě'] },
   { v: '2.48', date: '11. 12. 2026', items: ['Volno: nový požadavek „Chci službu“ (jen Po–Čt, byt určí plán)', 'Návrh rozpisu se snaží službu dát právě ten den: kmenovému na jeho bytě, když kolega podle rytmu chce volno; střídači na volný byt podle pořadí zadání', 'Když přání služby nejde splnit, ukáže se správci v návrhu'] },
   { v: '2.47', date: '8. 12. 2026', items: ['Jednotná hlavička: na Směnách, Bytech, Akcích i v Chatu je vpravo nahoře vždy kalendář a profil na stejném místě'] },
@@ -1182,24 +1183,28 @@ function applySwap(sw) {
 }
 function swapCard(sw) {
   const A = person(sw.from), B = person(sw.to); if (!A || !B) return '';
-  const st = { pending: ['Čeká na souhlas', 'var(--amber)'], approved: ['Schváleno', 'var(--green)'], rejected: ['Odmítnuto', '#FF9A9A'], cancelled: ['Zrušeno', 'var(--muted)'] }[sw.status];
+  const st = { pending: ['Čeká na souhlas', 'var(--amber)'], approved: ['Schváleno', 'var(--green)'], rejected: ['Odmítnuto', '#FF9A9A'], cancelled: ['Zrušeno', 'var(--muted)'], expired: ['Zrušeno – vypršelo', 'var(--muted)'], reverted: ['Vráceno správcem', 'var(--muted)'] }[sw.status] || ['?', 'var(--muted)'];
   const mine = sw.from === S.me, forMe = sw.to === S.me;
   const btns = sw.status !== 'pending' ? '' : forMe
     ? `<div class="actions"><button class="btn" data-act="swapReject" data-sw="${sw.id}">Odmítnout</button><button class="btn primary" data-act="swapApprove" data-sw="${sw.id}">Souhlasím</button></div>`
     : mine ? `<div class="actions"><button class="btn" data-act="swapCancel" data-sw="${sw.id}">Zrušit žádost</button></div>` : '';
+  const adm = !isAdmin() || mine || forMe ? '' : sw.status === 'pending'
+    ? `<div class="actions"><button class="btn" data-act="swapReject" data-sw="${sw.id}">Zamítnout</button><button class="btn primary" data-act="swapApprove" data-sw="${sw.id}">Provést výměnu</button></div>`
+    : sw.status === 'approved' ? `<div class="actions"><button class="btn" data-act="swapRevert" data-sw="${sw.id}">Vrátit výměnu</button></div>` : '';
   return `<div class="card swcard">
     <div class="row" style="justify-content:space-between"><b>${esc(A.name)} ⇄ ${esc(B.name)}</b><span class="chip" style="background:color-mix(in srgb, ${st[1]} 20%, transparent);color:${st[1]}">${st[0]}</span></div>
     <div class="swline"><span class="muted small">${esc(A.name)} dává</span><span>${fmtDk(sw.fromDate)} · ${esc(sw.fromLabel)}</span></div>
     <div class="swline"><span class="muted small">${esc(B.name)} ${sw.toDate ? 'dává' : 'přebírá'}</span><span>${sw.toDate ? `${fmtDk(sw.toDate)} · ${esc(sw.toLabel)}` : 'nic – jen převzetí směny'}</span></div>
     ${sw.note ? `<div class="swnote">${esc(sw.note)}</div>` : ''}
-    <div class="muted small" style="margin-top:6px">Zadáno ${new Date(sw.created).toLocaleDateString('cs-CZ')}${sw.decided ? ' · vyřízeno ' + new Date(sw.decided).toLocaleDateString('cs-CZ') : ''}</div>
-    ${btns}</div>`;
+    <div class="muted small" style="margin-top:6px">Zadáno ${new Date(sw.created).toLocaleDateString('cs-CZ')}${sw.decided ? ' · vyřízeno ' + new Date(sw.decided).toLocaleDateString('cs-CZ') + (sw.decidedBy === 'admin' ? ' správcem' : '') : ''}</div>
+    ${btns}${adm}</div>`;
 }
 function renderSwaps() {
   const L = (S.swaps || []).slice().sort((a, b) => b.created - a.created);
   const forMe = L.filter(s => s.status === 'pending' && s.to === S.me);
   const mine = L.filter(s => s.status === 'pending' && s.from === S.me);
   const other = L.filter(s => s.status === 'pending' && s.to !== S.me && s.from !== S.me);
+  const otherT = isAdmin() ? 'Čekající žádosti – můžeš provést nebo zamítnout' : 'Ostatní čekající';
   const done = L.filter(s => s.status !== 'pending').slice(0, 20);
   const sec = (t, a) => a.length ? `<div class="label">${t}</div><div class="stack">${a.map(swapCard).join('')}</div>` : '';
   const N = myNotifs().slice(0, 30);
@@ -1214,31 +1219,31 @@ function renderSwaps() {
     ${HL.length ? `<div class="row" style="justify-content:space-between;align-items:center"><div class="label">Hledá se doprovod (${HL.length})</div>${isAdmin() ? '<button class="btn small" data-act="notifyOpen">📣 Upozornit všechny</button>' : ''}</div><div class="stack" style="gap:8px">${HL.map(ev => evCard(ev, true, true)).join('')}</div>` : ''}
     ${MA.length ? `<div class="label">Moje akce</div><div class="stack" style="gap:8px">${MA.map(ev => evCard(ev, true)).join('')}</div>` : ''}
     ${L.length ? '' : `<div class="card empty"><b>Zatím žádné výměny</b>Vyber svoji směnu, kolegu a napiš popis výměny. Po jeho souhlasu se směny v rozpisu prohodí samy.</div>`}
-    ${sec('Čeká na tvůj souhlas', forMe)}${sec('Moje žádosti', mine)}${sec('Ostatní čekající', other)}${sec('Vyřízené', done)}`;
+    ${sec('Čeká na tvůj souhlas', forMe)}${sec('Moje žádosti', mine)}${sec(otherT, other)}${sec('Vyřízené', done)}`;
 }
 function openSwapForm(pre) {
   const me = person(S.me); const mineK = upcomingShifts(me.id);
   if (!mineK.length) { toast('Nemáš žádné nadcházející směny'); return; }
-  openSheet(`<h3>Nová výměna</h3><p class="muted small" style="margin:4px 0 12px">Kolega dostane žádost a po jeho souhlasu se směny v rozpisu prohodí.</p>
+  openSheet(`<h3>Nová výměna</h3><p class="muted small" style="margin:4px 0 12px">Výměna je vždy kus za kus. Kolega dostane žádost a po jeho souhlasu se směny v rozpisu prohodí. Žádost platí 2 dny.</p>
     <div class="field"><label for="swFrom">Moje směna, kterou dávám</label><select id="swFrom">${mineK.map(k => `<option value="${k}" ${k === pre ? 'selected' : ''}>${fmtDk(k)} · ${esc(shiftLabel(entD(me.id, k)))}</option>`).join('')}</select></div>
     <div class="field"><label for="swTo">S kým (jen kdo má ten den volno)</label><select id="swTo"></select></div>
-    <div class="field"><label for="swBack">Za jeho směnu</label><select id="swBack"></select></div>
+    <div class="field"><label for="swBack">Za jeho směnu, kterou vezmu já</label><select id="swBack"></select></div>
     <div class="field"><label for="swNote">Popis výměny</label><textarea id="swNote" rows="3" placeholder="Např. potřebuju volno kvůli lékaři, vezmu za tebe sobotu…"></textarea></div>
     <div class="actions"><button class="btn" data-act="close">Zrušit</button><button class="btn primary" data-act="saveSwap">Odeslat žádost</button></div>`,
   sh => {
     sh.dataset.form = '1';
     const fill = () => {
       const k = sh.querySelector('#swFrom').value;
-      const cand = S.staff.filter(p => p.id !== me.id && isFree(p.id, k));
+      const cand = S.staff.filter(p => p.id !== me.id && isFree(p.id, k) && upcomingShifts(p.id).some(x => x !== k && isFree(me.id, x)));
       const toSel = sh.querySelector('#swTo'), prev = toSel.value;
-      toSel.innerHTML = cand.map(p => `<option value="${p.id}">${esc(p.name)}${p.byt ? ' · Byt ' + p.byt : ' · střídá'}</option>`).join('') || '<option value="">Nikdo nemá volno</option>';
+      toSel.innerHTML = cand.map(p => `<option value="${p.id}">${esc(p.name)}${p.byt ? ' · Byt ' + p.byt : ' · střídá'}</option>`).join('') || '<option value="">Nikdo nemá volno a směnu na výměnu</option>';
       if (cand.some(p => p.id === prev)) toSel.value = prev;
       fillBack();
     };
     const fillBack = () => {
       const who = sh.querySelector('#swTo').value;
       const back = who ? upcomingShifts(who).filter(k => isFree(me.id, k)) : [];
-      sh.querySelector('#swBack').innerHTML = `<option value="">Nic – kolega směnu jen převezme</option>` + back.map(k => `<option value="${k}">${fmtDk(k)} · ${esc(shiftLabel(entD(who, k)))}</option>`).join('');
+      sh.querySelector('#swBack').innerHTML = (back.length ? '' : '<option value="">Kolega nemá směnu, kterou můžeš vzít</option>') + back.map(k => `<option value="${k}">${fmtDk(k)} · ${esc(shiftLabel(entD(who, k)))}</option>`).join('');
     };
     sh.querySelector('#swFrom').onchange = fill; sh.querySelector('#swTo').onchange = fillBack; fill();
   });
@@ -1247,18 +1252,41 @@ function saveSwap() {
   const sh = $('#sheetRoot .sheet'), v = i => sh.querySelector('#' + i).value.trim();
   const sw = { id: 'sw' + Date.now(), from: S.me, to: v('swTo'), fromDate: v('swFrom'), toDate: v('swBack'), note: v('swNote'), status: 'pending', created: Date.now() };
   if (!sw.to) { toast('Vyber kolegu'); return; }
+  if (!sw.toDate) { toast('Vyber směnu kolegy, kterou vezmeš – výměna je vždy kus za kus'); return; }
   if (!sw.note) { toast('Napiš popis výměny'); return; }
   sw.fromLabel = shiftLabel(entD(sw.from, sw.fromDate)); sw.toLabel = sw.toDate ? shiftLabel(entD(sw.to, sw.toDate)) : '';
   (S.swaps ??= []).push(sw); notify(sw.to, 'swap', sw.id, `${person(sw.from).name} navrhuje výměnu: ${fmtDk(sw.fromDate)} ${sw.fromLabel}${sw.toDate ? ' za ' + fmtDk(sw.toDate) : ''}`);
+  notify('admin', 'swap', sw.id, `Žádost o výměnu: ${swapTxt(sw)}`);
   save(); closeSheet(); render(); toast('Žádost odeslána');
 }
+const swapTxt = sw => `${person(sw.from)?.name || '?'} ${fmtDk(sw.fromDate)} ⇄ ${person(sw.to)?.name || '?'}${sw.toDate ? ' ' + fmtDk(sw.toDate) : ''}`;
 function decideSwap(id, status) {
   const sw = (S.swaps || []).find(x => x.id === id); if (!sw) return;
+  const byAdm = isAdmin() && S.me !== sw.to && S.me !== sw.from;
   if (status === 'approved') { SAVE_HOLD++; const err = applySwap(sw); SAVE_HOLD--; if (err) { toast(err); return; } }
-  sw.status = status; sw.decided = Date.now();
-  if (status !== 'cancelled') notify(sw.from, 'swap', sw.id, `${person(sw.to).name} ${status === 'approved' ? 'souhlasí s výměnou' : 'odmítá výměnu'} ${fmtDk(sw.fromDate)}`);
+  sw.status = status; sw.decided = Date.now(); if (byAdm) sw.decidedBy = 'admin';
+  if (byAdm) {
+    const t = status === 'approved' ? 'Správce provedl výměnu' : status === 'rejected' ? 'Správce zamítl výměnu' : 'Správce zrušil žádost o výměnu';
+    [sw.from, sw.to].forEach(pid => notify(pid, 'swap', sw.id, `${t}: ${swapTxt(sw)}`));
+  } else {
+    if (status !== 'cancelled') notify(sw.from, 'swap', sw.id, `${person(sw.to).name} ${status === 'approved' ? 'souhlasí s výměnou' : 'odmítá výměnu'} ${fmtDk(sw.fromDate)}`);
+    if (status === 'approved') notify('admin', 'swap', sw.id, `Výměna provedena: ${swapTxt(sw)}`);
+  }
   save(); render();
-  toast(status === 'approved' ? 'Výměna schválena – rozpis upraven' : status === 'rejected' ? 'Výměna odmítnuta' : 'Žádost zrušena');
+  toast(status === 'approved' ? 'Výměna provedena – rozpis upraven' : status === 'rejected' ? 'Výměna odmítnuta' : 'Žádost zrušena');
+}
+// správce: vrátit provedenou výměnu (směny se prohodí zpět, pokud se mezitím nezměnily)
+function revertSwap(id) {
+  const sw = (S.swaps || []).find(x => x.id === id); if (!sw || sw.status !== 'approved') return;
+  const A = sw.from, B = sw.to, ea = entD(B, sw.fromDate), eb = sw.toDate ? entD(A, sw.toDate) : null;
+  if (!isShift(ea) || !isFree(A, sw.fromDate) || (sw.toDate && (!isShift(eb) || !isFree(B, sw.toDate)))) { toast('Směny se mezitím změnily – uprav je v rozpisu ručně'); return; }
+  SAVE_HOLD++;
+  setD(A, sw.fromDate, ea); setD(B, sw.fromDate, null);
+  if (sw.toDate) { setD(B, sw.toDate, eb); setD(A, sw.toDate, null); }
+  SAVE_HOLD--;
+  sw.status = 'reverted'; sw.decided = Date.now(); sw.decidedBy = 'admin';
+  [A, B].forEach(pid => notify(pid, 'swap', sw.id, `Správce vrátil výměnu: ${swapTxt(sw)}`));
+  save(); render(); toast('Výměna vrácena – rozpis upraven');
 }
 // služba převzatá výměnou → { sw, from: jméno původního vychovatele }
 function swapOf(pid, y, m, d) {
@@ -1272,7 +1300,7 @@ function swapOf(pid, y, m, d) {
   return null;
 }
 const swapTag = x => x ? `<span class="swchip">⇄ výměna · původně ${esc(x.from)}</span>` : '';
-const swapBadge = () => (S.swaps || []).filter(s => s.status === 'pending' && s.to === S.me).length;
+const swapBadge = () => (S.swaps || []).filter(s => s.status === 'pending' && (s.to === S.me || (isAdmin() && !S.me))).length;
 
 /* ---------- stav ---------- */
 /* =========================================================
@@ -2788,13 +2816,24 @@ function openEdit(pid, d) {
       });
     });
 }
+// správce změnil zveřejněnou směnu (čas, byt, přidal, zrušil) od dneška dál → vychovatel dostane notifikaci
+function shiftChanged(pid, y, m, d, a, b) {
+  if (!isAdmin() || CLOUD.testView) return;
+  const k = dKey(y, m, d); if (k < todayKey()) return;
+  const sa = isShift(a), sb = isShift(b), lb = e => `${shiftLabel(e)}${num(e?.byt) ? ' · Byt ' + num(e.byt) : ''}`;
+  if (!sa && !sb) return; if (sa && sb && lb(a) === lb(b)) return;
+  const t = !sa ? `Správce ti přidal směnu: ${fmtDk(k)} · ${lb(b)}` : !sb ? `Správce ti zrušil směnu: ${fmtDk(k)} · ${lb(a)}` : `Správce ti změnil směnu ${fmtDk(k)}: ${lb(a)} → ${lb(b)}`;
+  notify(pid, 'shift', k, t);
+}
 function saveDay(del) {
   const sh = $('#sheetRoot .sheet'), pid = sh.dataset.pid, d = +sh.dataset.d;
-  if (del) { setE(pid, UI.y, UI.m, d, null); closeSheet(); render(); toast('Den smazán'); return; }
+  if (del) { const old = getE(pid, UI.y, UI.m, d); setE(pid, UI.y, UI.m, d, null); shiftChanged(pid, UI.y, UI.m, d, old, null); closeSheet(); render(); toast('Den smazán'); return; }
   const v = id => sh.querySelector('#' + id).value.trim();
   const e = { time: v('fTime'), pvvc: num(v('fPv')), ps: num(v('fPs')), nahr: num(v('fNa')), byt: num(v('fByt')), note: v('fNote') };
   const empty = !e.time && !e.pvvc && !e.ps && !e.nahr && !e.note;
+  const old = getE(pid, UI.y, UI.m, d);
   setE(pid, UI.y, UI.m, d, empty ? null : e);
+  shiftChanged(pid, UI.y, UI.m, d, old, empty ? null : e);
   closeSheet(); render(); toast('Uloženo');
 }
 
@@ -3663,6 +3702,7 @@ document.addEventListener('click', ev => {
     case 'swapApprove': decideSwap(el.dataset.sw, 'approved'); break;
     case 'swapReject': decideSwap(el.dataset.sw, 'rejected'); break;
     case 'swapCancel': decideSwap(el.dataset.sw, 'cancelled'); break;
+    case 'swapRevert': revertSwap(el.dataset.sw); break;
     case 'fab': {
       const dk = UI.tab === 'flats' && UI.flatDay ? dKey(UI.y, UI.m, UI.flatDay) : todayKey();
       openSheet(`<h3>Co chceš přidat?</h3><div class="stack" style="margin-top:14px">

@@ -1,5 +1,7 @@
 // Služby DD Boskovice – push notifikace (Firebase Cloud Messaging)
-// notifs/{id}            → adresát (výměny, doprovod)
+// notifs/{id}            → adresát (výměny, doprovod, rozpis, volno, změna směny)
+// swaps (každých 15 min) → zrušení žádostí starších 2 dnů nebo s prošlým termínem
+// roster (denně v 19:00) → připomínka zítřejší služby
 // myEvents (každou minutu) → připomínka vlastní události jen jejímu majiteli
 // chats/{tid}/msgs/{id}  → Všichni / soukromé / vlákno služby (kdo ten den slouží)
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
@@ -41,9 +43,59 @@ async function push(ids, msg, from, ownOnly) {
   }
 }
 
+// nadpis a kam notifikace otevře – podle typu oznámení
+const NT = {
+  swap: ['Výměna služby', '/?tab=swaps'],
+  event: ['Akce a doprovod', '/?tab=swaps'],
+  info: ['Rozpis služeb', '/?tab=home'],
+  volno: ['Zadání volna', '/?tab=home'],
+  shift: ['Změna směny', '/?tab=home']
+};
 exports.pushNotif = onDocumentCreated('notifs/{id}', async e => {
   const n = e.data && e.data.data(); if (!n || !n.to) return;
-  await push([n.to], { title: n.type === 'swap' ? 'Výměna služby' : 'Akce a doprovod', body: n.text, url: '/?tab=swaps', tag: 'n-' + e.params.id });
+  const [title, url] = NT[n.type] || ['Služby DD', '/'];
+  await push([n.to], { title, body: n.text, url, tag: 'n-' + e.params.id });
+});
+
+// datum a čas v Praze
+const prgDay = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' }); // RRRR-MM-DD
+function prgMs(key, h) { // RRRR-MM-DD + hodina (desetinně) v pražském čase → ms
+  const [y, m, d] = key.split('-').map(Number), guess = Date.UTC(y, m - 1, d) + Math.round(h * 60) * 60000;
+  const off = new Date(guess).toLocaleString('en-US', { timeZone: 'Europe/Prague', hour12: false, hour: '2-digit' }) - new Date(guess).getUTCHours();
+  return guess - ((off + 24) % 24) * 3600e3;
+}
+const dmTxt = k => { const [, m, d] = k.split('-').map(Number); return `${d}. ${m}.`; };
+
+// výměny: žádost starší než 2 dny nebo s prošlým termínem se sama zruší, žadatel i žádaný dostanou notifikaci
+exports.expireSwaps = onSchedule({ schedule: 'every 15 minutes', timeZone: 'Europe/Prague', region: 'europe-west1' }, async () => {
+  const now = Date.now(), snap = await db.collection('swaps').where('status', '==', 'pending').get();
+  if (snap.empty) return;
+  const { name } = await staffInfo();
+  for (const d of snap.docs) {
+    const sw = d.data();
+    const starts = [[sw.fromDate, sw.fromLabel], [sw.toDate, sw.toLabel]].filter(x => x[0]).map(([k, l]) => { const t = parseT(l); return prgMs(k, t ? t[0] : 0); });
+    const old = now - (sw.created || 0) > 2 * 864e5, past = starts.some(t => now >= t);
+    if (!old && !past) continue;
+    await d.ref.update({ status: 'expired', decided: now });
+    const why = past ? 'termín směny už prošel' : 'nikdo ji do 2 dnů nevyřídil';
+    const text = `Žádost o výměnu se zrušila (${why}): ${name(sw.from)} ${dmTxt(sw.fromDate)} ⇄ ${name(sw.to)}${sw.toDate ? ' ' + dmTxt(sw.toDate) : ''}`;
+    for (const to of [sw.from, sw.to].filter(Boolean)) await db.collection('notifs').add({ to, type: 'swap', ref: d.id, text, created: now, read: false });
+  }
+});
+
+// připomínka služby den předem v 19:00 – jen tomu, kdo zítra slouží (ze zveřejněného rozpisu)
+const DOW = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
+exports.remindShifts = onSchedule({ schedule: '0 19 * * *', timeZone: 'Europe/Prague', region: 'europe-west1' }, async () => {
+  const k = prgDay(Date.now() + 12 * 3600e3), [y, m, d] = k.split('-').map(Number);
+  const r = await db.doc(`roster/${y}-${String(m).padStart(2, '0')}`).get(); if (!r.exists) return;
+  const ent = r.data().entries || {}, { list } = await staffInfo();
+  const dow = DOW[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  for (const p of list) {
+    const e = (ent[p.id] || {})[String(d)]; if (!isShift(e)) continue;
+    const byt = Number(e.byt) || p.byt || 0, t = String(e.time || '').replace(/\./g, ':').replace(/\s*[-–]\s*/, '–');
+    try { await push([p.id], { title: 'Zítra máš službu', body: `${dow} ${d}. ${m}. · ${byt ? 'Byt ' + byt + ' · ' : ''}${t}`, url: '/?tab=home', tag: 'shift-' + k }, null, true); }
+    catch (err) { console.warn('remind', p.id, err.message); }
+  }
 });
 
 const isShift = x => !!x && ((typeof x.time === 'string' && /\d[.:]\d\d\s*[-–]\s*\d/.test(x.time)) || Number(x.pvvc) > 0);
