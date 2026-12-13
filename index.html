@@ -461,8 +461,9 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.52';
+const VERSION = '2.53';
 const CHANGELOG = [
+  { v: '2.53', date: '13. 12. 2026', items: ['Excel přehled (Den x byt, Den x vychovatel, Požadavky) – v Návrhu rozpisu a u zveřejněného měsíce v kalendáři (správce), tam i původní tabulka'] },
   { v: '2.52', date: '13. 12. 2026', items: ['Oprava: po automatickém zrušení výměny se vychovateli přestaly ukládat změny („Na tuto změnu nemáš oprávnění“)'] },
   { v: '2.51', date: '13. 12. 2026', items: ['Vše, co vidí jen správce, má žlutý rámeček (nabídka +, Správa a Zobrazit jako v profilu, návrh rozpisu, úpravy dne a fondu, tlačítka správce u výměn a akcí)'] },
   { v: '2.50', date: '13. 12. 2026', items: ['Výměny jen kus za kus; žádost platí 2 dny nebo do termínu služby, pak se sama zruší a oba dostanou notifikaci', 'Správce dostává notifikace o žádostech i provedených výměnách a může výměnu provést, zamítnout nebo vrátit', 'Notifikace: správné nadpisy podle typu, upozornění při změně směny správcem, připomínka služby den předem v 19:00'] },
@@ -1718,7 +1719,7 @@ function renderMonth() {
     <div id="mBody"><div class="wd">${DOW.map((d, i) => `<span style="${i >= 5 ? 'color:var(--wkendTxt)' : ''}">${d}</span>`).join('')}</div>
     <div class="grid">${cells}</div>
     <div class="legend"><span><i style="background:var(--blue)"></i>O odpolední</span><span><i style="background:var(--amber)"></i>V celodenní</span><span><i style="background:var(--violet)"></i>S související</span><span><i style="background:var(--pink)"></i>N náhrada</span></div>
-    ${calCard()}
+    ${calCard()}${xlsCard()}
     <section class="card stack">
       <div class="row" style="justify-content:space-between;align-items:baseline"><h2>Výkaz za měsíc</h2>${isAdmin() ? `<button class="fondbtn adm" data-act="editFond" data-id="${id}">Fond ${fond} h${hol ? ` <small>+ ${hol * 8} svátky</small>` : ''} ✎</button>` : `<span class="muted" style="font-size:13px">Fond ${fond} h${hol ? ` + ${hol * 8} svátky` : ''}</span>`}</div>
       <div class="stackbar"><div style="width:${pct(pv)}%;background:var(--blue)"></div><div style="width:${pct(ps)}%;background:var(--violet)"></div><div style="width:${pct(na)}%;background:var(--pink)"></div></div>
@@ -2416,7 +2417,7 @@ function planHTML() {
   h += `<div class="card"><b>Fond</b> <span class="muted small">přímá 5,4 h + nepřímá 2,6 h na den úvazku · den dovolené = 5,4 + 2,6</span>${people.filter(p => !p.test).map(p => { const st = R.stat?.[p.id] || {}; const ns = Object.values(R.E[p.id] || {}).filter(e => e.time).length; const okP = Math.abs(st.prevP || 0) < .05, miss = Math.max(0, -(st.prevN || 0));
     return `<div class="vrow"><span>${esc(p.name)}<br><small class="muted">${ns} ${plur(ns, 'služba', 'služby', 'služeb')} · ${st.wk || 0} ${plur(st.wk || 0, 'víkend', 'víkendy', 'víkendů')} · dovolená ${st.dov || 0} ${plur(st.dov || 0, 'den', 'dny', 'dní')}${st.auto ? ` (${st.auto} přidělená)` : ''}${st.esc ? ` · doprovody ${st.esc}` : ''}<br>za rok: dovolená ${st.yDov || 0} · víkendy ${st.yWk || 0} · svátky ${st.yHol || 0}</small></span><span class="small" style="text-align:right;white-space:nowrap">přímá <b style="color:${okP ? 'var(--green)' : 'var(--amber)'}">${fmtH(st.prima || 0)}/${fmtH(st.kvP || 0)}</b>${okP ? '' : `<br><span class="muted">odchylka ${fmtS(st.prevP || 0)}</span>`}<br>nepřímá <b>${fmtH(st.nepr || 0)}/${fmtH(st.kvN || 0)}</b>${miss >= .05 ? `<br><span style="color:var(--amber)">chybí ${fmtH(miss)} h</span>` : ''}</span></div>`; }).join('')}
     <p class="muted small" style="margin:8px 2px 0">Chybějící nepřímá se nedopočítává – doplní se doprovody na akce nebo ručně.</p></div>
-    <div class="actions" style="margin-bottom:24px"><button class="btn" data-act="planGen" data-reset="1">Přegenerovat</button><button class="btn" data-act="planXlsx">Excel</button><button class="btn primary" data-act="planPublish">${P.pub ? 'Opravdu přepsat?' : 'Zveřejnit'}</button></div>
+    <div class="actions" style="margin-bottom:24px"><button class="btn" data-act="planGen" data-reset="1">Přegenerovat</button><button class="btn" data-act="planXlsx">Excel</button><button class="btn" data-act="planPrehled">Přehled</button><button class="btn primary" data-act="planPublish">${P.pub ? 'Opravdu přepsat?' : 'Zveřejnit'}</button></div>
     ${P.pub ? `<p class="muted small" style="text-align:center;margin:-16px 0 24px">Na ${MONTHS[m]} už rozpis existuje – druhým klepnutím ho nahradíš.</p>` : ''}`;
   return h;
 }
@@ -2574,6 +2575,177 @@ async function xlsxDeliver(y, m, E, fond, stat) {
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   } catch (e) { console.error(e); toast('Excel se nepovedlo vytvořit'); }
 }
+
+/* ---------- Excel přehled: Den x byt / Den x vychovatel / Pozadavky (vzorce + spočítané hodnoty) ---------- */
+function xlsxPrehled(y, m, E) {
+  const n = dim(y, m), te = new TextEncoder(), MN = MONTHS[m];
+  const cap = MN.charAt(0).toUpperCase() + MN.slice(1);
+  const pa = id => pAt(id, y, m) || {};
+  const ppl = S.staff.filter(p => !p.test);
+  const kmen = ppl.filter(p => pa(p.id).byt).sort((a, b) => pa(a.id).byt - pa(b.id).byt || a.name.localeCompare(b.name, 'cs'));
+  const people = [...kmen, ...ppl.filter(p => !pa(p.id).byt)];
+  const free = d => dowIdx(y, m, d) >= 5 || isHoliday(y, m, d);
+  const full = d => free(d) || isPraz(y, m, d);                      // služba 12+0
+  const por = d => !full(d) && dowIdx(y, m, d) === 0;              // pondělní porada
+  const work = d => free(d) ? 0 : 1;                               // den fondu
+  const u = id => (pa(id).fond || 160) / 160;
+  const r2 = v => Math.round(v * 100) / 100;
+  // kódy: 1–5 byt, D dovolená, V volno nutně, P přání volna, S chci službu
+  const code = (id, d) => {
+    const e = E?.[id]?.[d], t = volT(y, m, id, d);
+    if (isShift(e)) return num(e.byt) || pa(id).byt || bytOf(id, y, m, d) || 0;
+    if (num(e?.nahr) > 0) return 'D';
+    if (t === 'nutne' || e?.note === 'x') return 'V';
+    if (t === 'prani') return 'P'; if (t === 'sluz') return 'S';
+    return null;
+  };
+  const G = {}; for (const p of people) { G[p.id] = []; for (let d = 1; d <= n; d++) G[p.id][d] = code(p.id, d); }
+
+  // --- styly
+  const BYT = ['F6A04D', '5DD28E', '5B9BFF', 'F5D04A', 'FF6B6B'], CODES = { D: 'F3A6C8', V: 'BDBDBD', P: 'E4E4E4', S: '4FD1C5' };
+  const fnt = (sz, o = {}) => `<font>${o.b ? '<b/>' : ''}${o.i ? '<i/>' : ''}<sz val="${sz}"/><color rgb="FF${o.c || '000000'}"/><name val="Arial"/></font>`;
+  const fonts = [fnt(10), fnt(10, { b: 1 }), fnt(14, { b: 1 }), fnt(9, { i: 1 }), fnt(9, { b: 1, c: 'FFFFFF' }), fnt(9, { b: 1, c: '2B2B33' }), fnt(9, { c: '0000FF' }), fnt(9), fnt(9, { b: 1 }), fnt(10, { b: 1, c: 'FFFFFF' }), fnt(8, { i: 1, c: '0000FF' })];
+  const pf = c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>', pf('2B2B33'), pf('D9D9E0'), ...BYT.map(pf), pf('FFF3D6')];
+  const XF = [], xf = (o = {}) => { XF.push(o); return XF.length - 1; };
+  const S0 = xf(), sTitle = xf({ f: 2 }), sNote = xf({ f: 3 }), sHead = xf({ f: 4, fl: 2, bd: 1, a: 'center', w: 1 }),
+    sNameD = xf({ f: 4, fl: 2, bd: 1, a: 'center', rot: 75 }), sNameL = xf({ f: 5, fl: 3, bd: 1, a: 'center', rot: 75 }),
+    sGrp = BYT.map((_, i) => xf({ f: 8, fl: 4 + i, a: 'center' })), sGrpS = xf({ f: 8, a: 'center' }),
+    sDate = xf({ f: 7, bd: 1, a: 'center', nf: 164 }), sSm = xf({ f: 7, bd: 1, a: 'center' }), sCode = xf({ f: 0, bd: 1, a: 'center' }), sCodeN = xf({ f: 1, bd: 1, a: 'center' }),
+    sLab = xf({ f: 7 }), sLabB = xf({ f: 8 }), sVal = xf({ f: 7, bd: 1, a: 'center' }), sValB = xf({ f: 8, bd: 1, a: 'center' }), sSign = xf({ f: 8, bd: 1, a: 'center', nf: 165 }),
+    sInU = xf({ f: 6, bd: 1, a: 'center', nf: 166 }), sIn = xf({ f: 6, bd: 1, a: 'center' }),
+    sBytH = BYT.map((_, i) => xf({ f: 1, fl: 4 + i, bd: 1, a: 'center' })), sHead10 = xf({ f: 9, fl: 2, bd: 1, a: 'center' }),
+    sName = xf({ f: 0, bd: 1, a: 'left', ind: 1 }), sDate2 = xf({ f: 0, bd: 1, a: 'center', nf: 167 }), sTxt = xf({ f: 0, bd: 1 }), sTxtC = xf({ f: 0, bd: 1, a: 'center' }), sDateB = xf({ f: 0, bd: 1, a: 'center', nf: 164 }),
+    sLeg = xf({ f: 10 });
+  const xfXml = XF.map(o => `<xf numFmtId="${o.nf || 0}" fontId="${o.f || 0}" fillId="${o.fl || 0}" borderId="${o.bd || 0}" xfId="0"${o.nf ? ' applyNumberFormat="1"' : ''} applyFont="1"${o.fl ? ' applyFill="1"' : ''}${o.bd ? ' applyBorder="1"' : ''}${o.a || o.rot || o.w ? ` applyAlignment="1"><alignment${o.a ? ` horizontal="${o.a}"` : ''} vertical="center"${o.rot ? ` textRotation="${o.rot}"` : ''}${o.w ? ' wrapText="1"' : ''}${o.ind ? ` indent="${o.ind}"` : ''}/></xf>` : '/>'}`).join('');
+  const dx = (o) => `<dxf>${o.font ? `<font>${o.font.b ? '<b/>' : ''}<color rgb="FF${o.font.c}"/></font>` : ''}${o.fill ? `<fill><patternFill patternType="solid"><fgColor rgb="FF${o.fill}"/><bgColor rgb="FF${o.fill}"/></patternFill></fill>` : ''}</dxf>`;
+  const DXF = [...BYT.map(c => dx({ fill: c })), ...Object.values(CODES).map(c => dx({ fill: c })), dx({ fill: 'FFF3D6' }), dx({ font: { b: 1, c: 'C00000' } }), dx({ font: { b: 1, c: 'B26B00' } }), dx({ font: { b: 1, c: 'C00000' }, fill: 'FDE2E2' }), dx({ font: { b: 1, c: '1E7B34' } })];
+  const D_WK = 9, D_RED = 10, D_AMB = 11, D_NE = 12, D_ANO = 13;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="4"><numFmt numFmtId="164" formatCode="d.m."/><numFmt numFmtId="165" formatCode="+0.0;-0.0;0"/><numFmt numFmtId="166" formatCode="0.00"/><numFmt numFmtId="167" formatCode="d.m.yyyy"/></numFmts><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFC8C8C8"/></left><right style="thin"><color rgb="FFC8C8C8"/></right><top style="thin"><color rgb="FFC8C8C8"/></top><bottom style="thin"><color rgb="FFC8C8C8"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${XF.length}">${xfXml}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="${DXF.length}">${DXF.join('')}</dxfs></styleSheet>`;
+
+  // --- pomocníci pro buňky
+  const serial = d => (Date.UTC(y, m, d) - Date.UTC(1899, 11, 30)) / 864e5;
+  const C = (ref, s, v) => {
+    if (v == null || v === '') return `<c r="${ref}" s="${s}"/>`;
+    if (typeof v === 'number') return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+    return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xEsc(v)}</t></is></c>`;
+  };
+  const F = (ref, s, f, v) => typeof v === 'number' ? `<c r="${ref}" s="${s}"><f>${xEsc(f)}</f><v>${v}</v></c>` : `<c r="${ref}" s="${s}" t="str"><f>${xEsc(f)}</f><v>${xEsc(v ?? '')}</v></c>`;
+  const row = (r, cells, ht) => `<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells.join('')}</row>`;
+  const sheet = ({ cols, rows, merges = [], cf = '', dv = '', pane, orient = 'portrait' }) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0">${pane ? `<pane${pane.x ? ` xSplit="${pane.x}"` : ''}${pane.y ? ` ySplit="${pane.y}"` : ''} topLeftCell="${pane.tl}" activePane="${pane.x && pane.y ? 'bottomRight' : pane.y ? 'bottomLeft' : 'topRight'}" state="frozen"/>` : ''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map(x => `<mergeCell ref="${x}"/>`).join('')}</mergeCells>` : ''}${cf}${dv}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${orient}" fitToWidth="1" fitToHeight="1"/></worksheet>`;
+  let PRI = 0;
+  const cfr = (sq, rules) => `<conditionalFormatting sqref="${sq}">${rules.map(([f, dxf]) => `<cfRule type="expression" dxfId="${dxf}" priority="${++PRI}"><formula>${xEsc(f)}</formula></cfRule>`).join('')}</conditionalFormatting>`;
+
+  // ================= list Den x vychovatel =================
+  const R0 = 6, last = R0 + n - 1, C0 = 6, lastc = C0 + people.length - 1, CL = colName, VS = "'Den x vychovatel'";
+  const rows2 = [];
+  rows2.push(row(1, [C('A1', sTitle, `${cap} ${y} – rozpis po vychovatelích`)]));
+  rows2.push(row(2, [C('A2', sNote, 'Do buněk se zapisuje kód (rozbalovací výběr): 1–5 = služba na bytě, D = dovolená, V = volno nutně, P = přání volna, S = chci službu. Prázdná buňka = bez služby. Vše ostatní se počítá samo.')]));
+  rows2.push(row(3, [C('A3', sNote, `Vytvořeno v aplikaci Služby DD Boskovice ${new Date().toLocaleDateString('cs-CZ')}. Prac. den = den fondu, 12 h = víkend, svátek nebo prázdniny, Porada = pondělí s poradou.`)]));
+  rows2.push(row(4, people.map((p, j) => { const b = pa(p.id).byt; return C(CL(C0 + j) + 4, b ? sGrp[b - 1] : sGrpS, b ? `Byt ${b}` : 'Střídači'); })));
+  rows2.push(row(5, [...['Datum', 'Den', 'Prac. den', '12 h', 'Porada'].map((h, i) => C(CL(i + 1) + 5, sHead, h)), ...people.map((p, j) => C(CL(C0 + j) + 5, j % 2 ? sNameL : sNameD, p.name))], 76));
+  const DN = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
+  for (let d = 1; d <= n; d++) {
+    const r = R0 + d - 1;
+    rows2.push(row(r, [C('A' + r, sDate, serial(d)), C('B' + r, sSm, DN[dowIdx(y, m, d)]), C('C' + r, sSm, work(d)), C('D' + r, sSm, full(d) ? 1 : 0), C('E' + r, sSm, por(d) ? 1 : 0),
+      ...people.map((p, j) => { const v = G[p.id][d]; return C(CL(C0 + j) + r, typeof v === 'number' ? sCodeN : sCode, v); })]));
+  }
+  const Cr = `$C$${R0}:$C$${last}`, Dr = `$D$${R0}:$D$${last}`, Er = `$E$${R0}:$E$${last}`;
+  const SUMS = ['Úvazek', 'Služby', 'z toho víkendy a svátky', 'Dny dovolené (D)', 'Dny volna nutně (V)', 'Přímá – služby (PVVČ)', 'Nepřímá – služby a porady (PS)', 'Náhrady (dovolená)', 'Úprava přímé (ruční)', 'Úprava nepřímé a náhrad (ruční)', 'Celkem odpracováno', 'Fond', 'Rozdíl proti fondu', 'Přímá vč. dovolené', 'Kvóta přímé (67,5 %)', 'Odchylka přímé'];
+  const SR = last + 2, ix = k => SR + SUMS.indexOf(k), BOLD = ['Celkem odpracováno', 'Rozdíl proti fondu', 'Odchylka přímé'];
+  const wd = (() => { let k = 0; for (let d = 1; d <= n; d++) k += work(d); return k; })();
+  const sumRows = SUMS.map(k => [C('A' + ix(k), BOLD.includes(k) ? sLabB : sLab, k)]);
+  people.forEach((p, j) => {
+    const c = CL(C0 + j), rg = `${c}${R0}:${c}${last}`, g = k => c + ix(k), id = p.id, uu = u(id), V = [];
+    let sl = 0, wk = 0, dv = 0, vn = 0, pv = 0, ps = 0;
+    for (let d = 1; d <= n; d++) { const v = G[id][d]; if (typeof v === 'number') { sl++; if (!work(d)) wk++; pv += full(d) ? 12 : 7; if (!full(d)) ps += por(d) ? 5 : 3; } else { if (v === 'D') dv++; if (v === 'V') vn++; if (v !== 'D' && v !== 'V' && por(d)) ps += 4; } }
+    const nh = dv * 8 * uu, ent = Object.values(E?.[id] || {});
+    const aP = ent.reduce((a, e) => a + num(e.pvvc), 0), aN = ent.reduce((a, e) => a + num(e.ps) + num(e.nahr), 0);
+    const upP = r2(aP - pv), upN = r2(aN - ps - nh), cel = r2(pv + ps + nh + upP + upN), fond = r2(8 * uu * wd), pr = r2(pv + dv * 5.4 * uu + upP), kv = r2(5.4 * uu * wd);
+    V.push(C(g('Úvazek'), sInU, uu));
+    V.push(F(g('Služby'), sVal, `COUNT(${rg})`, sl));
+    V.push(F(g('z toho víkendy a svátky'), sVal, `SUMPRODUCT(ISNUMBER(${rg})*(1-${Cr}))`, wk));
+    V.push(F(g('Dny dovolené (D)'), sVal, `COUNTIF(${rg},"D")`, dv));
+    V.push(F(g('Dny volna nutně (V)'), sVal, `COUNTIF(${rg},"V")`, vn));
+    V.push(F(g('Přímá – služby (PVVČ)'), sVal, `SUMPRODUCT(ISNUMBER(${rg})*(7+5*${Dr}))`, pv));
+    V.push(F(g('Nepřímá – služby a porady (PS)'), sVal, `SUMPRODUCT(ISNUMBER(${rg})*(1-${Dr})*(3+2*${Er}))+4*SUMPRODUCT(NOT(ISNUMBER(${rg}))*(${rg}<>"D")*(${rg}<>"V")*${Er})`, ps));
+    V.push(F(g('Náhrady (dovolená)'), sVal, `${g('Dny dovolené (D)')}*8*${g('Úvazek')}`, r2(nh)));
+    V.push(C(g('Úprava přímé (ruční)'), sIn, upP));
+    V.push(C(g('Úprava nepřímé a náhrad (ruční)'), sIn, upN));
+    V.push(F(g('Celkem odpracováno'), sValB, `${g('Přímá – služby (PVVČ)')}+${g('Nepřímá – služby a porady (PS)')}+${g('Náhrady (dovolená)')}+${g('Úprava přímé (ruční)')}+${g('Úprava nepřímé a náhrad (ruční)')}`, cel));
+    V.push(F(g('Fond'), sVal, `8*${g('Úvazek')}*SUM(${Cr})`, fond));
+    V.push(F(g('Rozdíl proti fondu'), sSign, `${g('Celkem odpracováno')}-${g('Fond')}`, r2(cel - fond)));
+    V.push(F(g('Přímá vč. dovolené'), sVal, `${g('Přímá – služby (PVVČ)')}+${g('Dny dovolené (D)')}*5.4*${g('Úvazek')}+${g('Úprava přímé (ruční)')}`, pr));
+    V.push(F(g('Kvóta přímé (67,5 %)'), sVal, `5.4*${g('Úvazek')}*SUM(${Cr})`, kv));
+    V.push(F(g('Odchylka přímé'), sSign, `${g('Přímá vč. dovolené')}-${g('Kvóta přímé (67,5 %)')}`, r2(pr - kv)));
+    V.forEach((cell, i) => sumRows[i].push(cell));
+  });
+  sumRows[0].push(C(CL(lastc + 2) + ix('Úvazek'), sLeg, 'modře = zadané hodnoty (úpravy = kroužek, nemoc, ruční změny)'));
+  sumRows.forEach((cells, i) => rows2.push(row(SR + i, cells)));
+  const grid = `${CL(C0)}${R0}:${CL(lastc)}${last}`, tl = `${CL(C0)}${R0}`;
+  const cf2 = cfr(grid, [...BYT.map((_, i) => [`AND(ISNUMBER(${tl}),${tl}=${i + 1})`, i]), ...Object.keys(CODES).map((k, i) => [`${tl}="${k}"`, 5 + i]), [`$C${R0}=0`, D_WK]])
+    + cfr(`A${R0}:E${last}`, [[`$C${R0}=0`, D_WK]])
+    + ['Rozdíl proti fondu', 'Odchylka přímé'].map(k => cfr(`${CL(C0)}${ix(k)}:${CL(lastc)}${ix(k)}`, [[`${CL(C0)}${ix(k)}<-0.05`, D_RED], [`${CL(C0)}${ix(k)}>0.05`, D_AMB]])).join('');
+  const dv2 = `<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Neplatný kód" error="Použij 1–5, D, V, P nebo S." sqref="${grid}"><formula1>"1,2,3,4,5,D,V,P,S"</formula1></dataValidation></dataValidations>`;
+  const sh2 = sheet({ cols: [7, 5, 7, 6, 7, ...people.map(() => 6.2)], rows: rows2, merges: SUMS.map(k => `A${ix(k)}:E${ix(k)}`), cf: cf2, dv: dv2, pane: { x: 5, y: 5, tl: `${CL(C0)}${R0}` }, orient: 'landscape' });
+
+  // ================= list Den x byt =================
+  const names = `${VS}!$${CL(C0)}$5:$${CL(lastc)}$5`, rows1 = [];
+  rows1.push(row(1, [C('A1', sTitle, `${cap} ${y} – rozpis po bytech`)]));
+  rows1.push(row(2, [C('A2', sNote, 'Počítá se z listu „Den x vychovatel“ – tady nic nepiš.')]));
+  rows1.push(row(4, [C('A4', sHead10, 'Datum'), C('B4', sHead10, 'Den'), ...BYT.map((_, i) => C(CL(3 + i) + 4, sBytH[i], `Byt ${i + 1}`)), C('H4', sHead10, 'Kontrola')]));
+  for (let d = 1; d <= n; d++) {
+    const r = 4 + d, vr = R0 + d - 1, rr = `${VS}!$${CL(C0)}$${vr}:$${CL(lastc)}$${vr}`, cells = [F('A' + r, sDateB, `${VS}!A${vr}`, serial(d)), F('B' + r, sTxtC, `${VS}!B${vr}`, DN[dowIdx(y, m, d)])];
+    const cnt = b => people.filter(p => G[p.id][d] === b).length;
+    for (let b = 1; b <= 5; b++) { const who = people.find(p => G[p.id][d] === b); cells.push(F(CL(2 + b) + r, sName, `IFERROR(INDEX(${names},MATCH(${b},${rr},0)),"")`, who ? who.name : '')); }
+    const chk = [1, 2, 3, 4, 5].map(b => `IF(COUNTIF(${rr},${b})<>1,"B${b}: "&COUNTIF(${rr},${b})&"× ","")`).join('&');
+    const chkV = [1, 2, 3, 4, 5].map(b => cnt(b) !== 1 ? `B${b}: ${cnt(b)}× ` : '').join('');
+    cells.push(F('H' + r, sTxtC, `IF(${chk}="","OK",${chk})`, chkV || 'OK'));
+    rows1.push(row(r, cells));
+  }
+  const cf1 = cfr(`A5:H${4 + n}`, [[`${VS}!$C${R0}=0`, D_WK]]) + cfr(`H5:H${4 + n}`, [['$H5<>"OK"', D_RED]]);
+  const sh1 = sheet({ cols: [8, 5, 15, 15, 15, 15, 15, 16], rows: rows1, cf: cf1, pane: { x: 2, y: 4, tl: 'C5' } });
+
+  // ================= list Pozadavky =================
+  const TN = { nutne: 'Volno nutně', dov: 'Dovolená', prani: 'Přání volna', sluz: 'Chci službu' }, req = [];
+  for (const p of [...people].sort((a, b) => a.name.localeCompare(b.name, 'cs'))) for (let d = 1; d <= n; d++) { const t = volT(y, m, p.id, d); if (TN[t]) req.push({ p, d, t }); }
+  const rows3 = [row(1, [C('A1', sTitle, `Požadavky na ${MN} ${y}`)]), row(2, [C('A2', sNote, req.length ? 'Ze zadaného volna v aplikaci. Sloupec „Splněno v plánu“ se kontroluje vzorcem proti listu „Den x vychovatel“.' : 'Na tento měsíc nikdo nezadal požadavky v aplikaci.')]),
+    row(4, ['Kdo', 'Datum', 'Typ', 'V plánu', 'Splněno v plánu'].map((h, i) => C(CL(i + 1) + 4, sHead10, h)))];
+  req.forEach(({ p, d, t }, i) => {
+    const r = 5 + i, cref = `INDEX(${VS}!$${CL(C0)}$${R0}:$${CL(lastc)}$${last},DAY(B${r}),MATCH(A${r},${names},0))`, v = G[p.id][d];
+    const ok = t === 'sluz' ? typeof v === 'number' : t === 'dov' ? (v === 'D' || (typeof v !== 'number' && !work(d))) : typeof v !== 'number';
+    rows3.push(row(r, [C('A' + r, sTxt, p.name), C('B' + r, sDate2, serial(d)), C('C' + r, sTxtC, TN[t]),
+      F('D' + r, sTxtC, `IF(${cref}="","–",${cref})`, v == null ? '–' : v),
+      F('E' + r, sTxtC, `IF(C${r}="Chci službu",IF(ISNUMBER(${cref}),"ano","ne"),IF(C${r}="Dovolená",IF(OR(${cref}="D",AND(NOT(ISNUMBER(${cref})),INDEX(${VS}!$C$${R0}:$C$${last},DAY(B${r}))=0)),"ano","ne"),IF(ISNUMBER(${cref}),"ne","ano")))`, ok ? 'ano' : 'ne')]));
+  });
+  const cf3 = req.length ? cfr(`E5:E${4 + req.length}`, [['$E5="ne"', D_NE], ['$E5="ano"', D_ANO]]) : '';
+  const sh3 = sheet({ cols: [16, 12, 14, 10, 16], rows: rows3, cf: cf3, pane: { y: 4, tl: 'A5' } });
+
+  // ================= balík =================
+  const SH = [['Den x byt', sh1], ['Den x vychovatel', sh2], ['Pozadavky', sh3]];
+  const files = {
+    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${SH.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`,
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${SH.map(([nm], i) => `<sheet name="${xEsc(nm)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${SH.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${SH.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': styles
+  };
+  SH.forEach(([, x], i) => files[`xl/worksheets/sheet${i + 1}.xml`] = x);
+  const bin = {}; for (const k in files) bin[k] = te.encode(files[k]);
+  return { blob: zipStore(bin), name: `${cap} ${y} přehled.xlsx` };
+}
+async function fileDeliver(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }).catch(() => {}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+function prehledDeliver(y, m, E) {
+  try { const { blob, name } = xlsxPrehled(y, m, E); fileDeliver(blob, name); }
+  catch (e) { console.error(e); toast('Přehled se nepovedlo vytvořit'); }
+}
+// správce: Excel ke zveřejněnému měsíci v kalendáři
+const xlsCard = () => !isAdmin() || !S.entries[ymKey(UI.y, UI.m)] ? '' : `<div class="card adm" style="margin-bottom:10px"><b>Excel za ${MONTHS[UI.m]} ${UI.y}</b><div class="muted small" style="margin:2px 0 8px">Zveřejněný rozpis ke stažení</div><div class="actions" style="margin:0"><button class="btn" data-act="xlsOrig">Původní tabulka</button><button class="btn primary" data-act="xlsPrehled">Přehled (3 listy)</button></div></div>`;
 
 /* ---------- import požadavků na volno z Wordu (tabulka den × vychovatel po měsících) ----------
    vol/VOL/V/Ř = volno nutně, ŘD/dov = dovolená; nadpis „Leden 2027“ určuje měsíc */
@@ -3758,6 +3930,9 @@ document.addEventListener('click', ev => {
     case 'planPublish': planPublish(); break;
     case 'volImport': importVolnoDocx(); break;
     case 'volImpSave': volImpSave(); break;
+    case 'planPrehled': { const P = UI.plan; if (P?.res) prehledDeliver(P.y, P.m, P.res.E); break; }
+    case 'xlsPrehled': if (isAdmin()) prehledDeliver(UI.y, UI.m, S.entries[ymKey(UI.y, UI.m)]); break;
+    case 'xlsOrig': if (isAdmin()) xlsxDeliver(UI.y, UI.m, S.entries[ymKey(UI.y, UI.m)], S.fonds?.[ymKey(UI.y, UI.m)] || {}, null); break;
     case 'planXlsx': { const P = UI.plan; if (P?.res) xlsxDeliver(P.y, P.m, P.res.E, P.res.fond, P.res.stat); break; }
     case 'planRemind': planRemind(); break;
     case 'readAll': if (ownNotifs()) { myNotifs().forEach(n => n.read = true); save(); } else admMark(myNotifs().map(n => n.id)); closeSheet(); render(); break;
