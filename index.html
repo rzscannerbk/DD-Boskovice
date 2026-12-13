@@ -420,6 +420,9 @@ body.chat-open{overflow:hidden}body.chat-open .scrim{z-index:200}body.chat-open 
 .tk-st.open{background:color-mix(in srgb,var(--amber) 15%,transparent);color:var(--amber)}
 .tk-st.no{background:#3A2326;color:#FF9A9A}
 .tk-row{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}.tk-row .btn{min-height:52px;font-weight:800;font-size:16px;border-radius:16px}
+.adm{box-shadow:inset 0 0 0 2px var(--amber)!important}
+.admbox{border:2px solid var(--amber);border-radius:18px;padding:10px 10px 6px;margin:6px 0 14px}
+.admtag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#1d1d24;background:var(--amber);border-radius:8px;padding:2px 8px;margin:0 0 8px 2px}
 .fondbtn{border:0;background:var(--card2);color:var(--muted);font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border-radius:10px}.fondbtn small{font-weight:600;opacity:.8}
 .evcard .grow b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .evcard.duty{background:linear-gradient(90deg,color-mix(in srgb,var(--green) 16%,var(--card)),var(--card) 70%);box-shadow:inset 4px 0 0 var(--green)}
@@ -458,8 +461,9 @@ table.team{border-collapse:separate;border-spacing:0;font-size:12px}
    Směny DD – rozpis služeb dětského domova
    Verze 1.00 – lokální data (localStorage), Firebase později
    ========================================================= */
-const VERSION = '2.50';
+const VERSION = '2.51';
 const CHANGELOG = [
+  { v: '2.51', date: '13. 12. 2026', items: ['Vše, co vidí jen správce, má žlutý rámeček (nabídka +, Správa a Zobrazit jako v profilu, návrh rozpisu, úpravy dne a fondu, tlačítka správce u výměn a akcí)'] },
   { v: '2.50', date: '13. 12. 2026', items: ['Výměny jen kus za kus; žádost platí 2 dny nebo do termínu služby, pak se sama zruší a oba dostanou notifikaci', 'Správce dostává notifikace o žádostech i provedených výměnách a může výměnu provést, zamítnout nebo vrátit', 'Notifikace: správné nadpisy podle typu, upozornění při změně směny správcem, připomínka služby den předem v 19:00'] },
   { v: '2.49', date: '11. 12. 2026', items: ['Návrh rozpisu: místo max 5 služeb v týdnu Po–Ne platí max 5 služeb v jakýchkoli 7 dnech po sobě'] },
   { v: '2.48', date: '11. 12. 2026', items: ['Volno: nový požadavek „Chci službu“ (jen Po–Čt, byt určí plán)', 'Návrh rozpisu se snaží službu dát právě ten den: kmenovému na jeho bytě, když kolega podle rytmu chce volno; střídači na volný byt podle pořadí zadání', 'Když přání služby nejde splnit, ukáže se správci v návrhu'] },
@@ -897,7 +901,7 @@ function openTakeSheet(ev) {
     <div class="tk-who">${by ? 'Zadal(a) ' + esc(by) : ''}${made} · ${fit}</div>
     <button class="btn primary tk-big" data-act="takeEvent">✓ Beru doprovod</button>
     <button class="tk-link" data-act="skipEvent">Neberu – skrýt</button>
-    ${isAdmin() ? '<button class="tk-link small" data-act="editEventAdmin">Upravit akci (správce)</button>' : ''}`, sh => { sh.dataset.ev = ev.id; });
+    ${isAdmin() ? '<button class="tk-link small adm" style="padding:6px 10px;border-radius:10px" data-act="editEventAdmin">Upravit akci (správce)</button>' : ''}`, sh => { sh.dataset.ev = ev.id; });
 }
 // přehled existující akce (lístek): stav doprovodu, Upravit / Smazat pro autora a správce
 function openEventCard(ev) {
@@ -1189,8 +1193,8 @@ function swapCard(sw) {
     ? `<div class="actions"><button class="btn" data-act="swapReject" data-sw="${sw.id}">Odmítnout</button><button class="btn primary" data-act="swapApprove" data-sw="${sw.id}">Souhlasím</button></div>`
     : mine ? `<div class="actions"><button class="btn" data-act="swapCancel" data-sw="${sw.id}">Zrušit žádost</button></div>` : '';
   const adm = !isAdmin() || mine || forMe ? '' : sw.status === 'pending'
-    ? `<div class="actions"><button class="btn" data-act="swapReject" data-sw="${sw.id}">Zamítnout</button><button class="btn primary" data-act="swapApprove" data-sw="${sw.id}">Provést výměnu</button></div>`
-    : sw.status === 'approved' ? `<div class="actions"><button class="btn" data-act="swapRevert" data-sw="${sw.id}">Vrátit výměnu</button></div>` : '';
+    ? `<div class="actions"><button class="btn adm" data-act="swapReject" data-sw="${sw.id}">Zamítnout</button><button class="btn primary adm" data-act="swapApprove" data-sw="${sw.id}">Provést výměnu</button></div>`
+    : sw.status === 'approved' ? `<div class="actions"><button class="btn adm" data-act="swapRevert" data-sw="${sw.id}">Vrátit výměnu</button></div>` : '';
   return `<div class="card swcard">
     <div class="row" style="justify-content:space-between"><b>${esc(A.name)} ⇄ ${esc(B.name)}</b><span class="chip" style="background:color-mix(in srgb, ${st[1]} 20%, transparent);color:${st[1]}">${st[0]}</span></div>
     <div class="swline"><span class="muted small">${esc(A.name)} dává</span><span>${fmtDk(sw.fromDate)} · ${esc(sw.fromLabel)}</span></div>
@@ -1216,7 +1220,7 @@ function renderSwaps() {
   return `<header class="top"><div><div class="eyebrow">Služby DD Boskovice</div><h1>Akce a výměny</h1></div>
     ${topBtns()}</header>
     ${N.length ? `<div class="label">Oznámení – výměny a akce</div><div class="stack" style="gap:8px">${N.map(notifItem).join('')}</div>` : ''}
-    ${HL.length ? `<div class="row" style="justify-content:space-between;align-items:center"><div class="label">Hledá se doprovod (${HL.length})</div>${isAdmin() ? '<button class="btn small" data-act="notifyOpen">📣 Upozornit všechny</button>' : ''}</div><div class="stack" style="gap:8px">${HL.map(ev => evCard(ev, true, true)).join('')}</div>` : ''}
+    ${HL.length ? `<div class="row" style="justify-content:space-between;align-items:center"><div class="label">Hledá se doprovod (${HL.length})</div>${isAdmin() ? '<button class="btn small adm" data-act="notifyOpen">📣 Upozornit všechny</button>' : ''}</div><div class="stack" style="gap:8px">${HL.map(ev => evCard(ev, true, true)).join('')}</div>` : ''}
     ${MA.length ? `<div class="label">Moje akce</div><div class="stack" style="gap:8px">${MA.map(ev => evCard(ev, true)).join('')}</div>` : ''}
     ${L.length ? '' : `<div class="card empty"><b>Zatím žádné výměny</b>Vyber svoji směnu, kolegu a napiš popis výměny. Po jeho souhlasu se směny v rozpisu prohodí samy.</div>`}
     ${sec('Čeká na tvůj souhlas', forMe)}${sec('Moje žádosti', mine)}${sec(otherT, other)}${sec('Vyřízené', done)}`;
@@ -1565,7 +1569,7 @@ function renderTeam() {
 }
 function planCard() {
   if (!isAdmin()) return ''; const { y, m } = volTarget(), got = S.staff.filter(p => volDoc(y, m, p.id)).length;
-  return `<button class="card row" data-act="planOpen" style="width:100%;border:0;text-align:left;margin-bottom:10px;gap:10px"><span style="font-size:20px">🗓️</span><span class="grow"><b>Návrh rozpisu na ${MONTHS[m]}</b><div class="muted small">Volno odevzdalo ${got} z ${S.staff.length} · uzávěrka ${fmtDl(y, m)}</div></span><span class="muted">›</span></button>`;
+  return `<button class="card row adm" data-act="planOpen" style="width:100%;border:0;text-align:left;margin-bottom:10px;gap:10px"><span style="font-size:20px">🗓️</span><span class="grow"><b>Návrh rozpisu na ${MONTHS[m]}</b><div class="muted small">Volno odevzdalo ${got} z ${S.staff.length} · uzávěrka ${fmtDl(y, m)}</div></span><span class="muted">›</span></button>`;
 }
 function testNoSave() { toast('Testovací pohled – nic se neukládá'); }
 const testBar = () => CLOUD.testView ? `<div class="testbar"><span><b>Test</b> · pohled běžného uživatele, nic se neukládá</span><button data-act="testExit">Zpět na správce</button></div>` : '';
@@ -1684,7 +1688,7 @@ function emptyMonth() {
   const keys = Object.keys(S.entries).filter(hasData).sort();
   const last = keys[keys.length - 1];
   return `<div class="card empty"><b>Na ${MONTHS[UI.m]} ${UI.y} zatím není rozpis</b>${isAdmin() ? 'Nahraj ho z Excelu, nebo ho vyplň ručně v kalendáři.' : 'Správce ho zatím nenahrál.'}
-    <div class="actions" style="margin-top:14px">${isAdmin() ? '<button class="btn primary" data-act="import">Importovat Excel</button>' : ''}${last ? `<button class="btn" data-act="gotoYm" data-ym="${last}">Zobrazit ${MONTHS[+last.split('-')[1] - 1]}</button>` : ''}</div></div>`;
+    <div class="actions" style="margin-top:14px">${isAdmin() ? '<button class="btn primary adm" data-act="import">Importovat Excel</button>' : ''}${last ? `<button class="btn" data-act="gotoYm" data-ym="${last}">Zobrazit ${MONTHS[+last.split('-')[1] - 1]}</button>` : ''}</div></div>`;
 }
 
 function renderMonth() {
@@ -1713,7 +1717,7 @@ function renderMonth() {
     <div class="legend"><span><i style="background:var(--blue)"></i>O odpolední</span><span><i style="background:var(--amber)"></i>V celodenní</span><span><i style="background:var(--violet)"></i>S související</span><span><i style="background:var(--pink)"></i>N náhrada</span></div>
     ${calCard()}
     <section class="card stack">
-      <div class="row" style="justify-content:space-between;align-items:baseline"><h2>Výkaz za měsíc</h2>${isAdmin() ? `<button class="fondbtn" data-act="editFond" data-id="${id}">Fond ${fond} h${hol ? ` <small>+ ${hol * 8} svátky</small>` : ''} ✎</button>` : `<span class="muted" style="font-size:13px">Fond ${fond} h${hol ? ` + ${hol * 8} svátky` : ''}</span>`}</div>
+      <div class="row" style="justify-content:space-between;align-items:baseline"><h2>Výkaz za měsíc</h2>${isAdmin() ? `<button class="fondbtn adm" data-act="editFond" data-id="${id}">Fond ${fond} h${hol ? ` <small>+ ${hol * 8} svátky</small>` : ''} ✎</button>` : `<span class="muted" style="font-size:13px">Fond ${fond} h${hol ? ` + ${hol * 8} svátky` : ''}</span>`}</div>
       <div class="stackbar"><div style="width:${pct(pv)}%;background:var(--blue)"></div><div style="width:${pct(ps)}%;background:var(--violet)"></div><div style="width:${pct(na)}%;background:var(--pink)"></div></div>
       <div class="g3"><div><div class="k">Přímá (PVVČ)</div><div class="v">${fmtH(pv)} h</div></div><div><div class="k">Související</div><div class="v">${fmtH(ps)} h</div></div><div><div class="k">Náhrady</div><div class="v">${fmtH(na)} h</div></div></div>
       <div class="sumline"><span>Celkem <b>${fmtH(total)} / ${fond} h</b></span><span style="font-weight:700;color:${over > 0 ? 'var(--amber)' : over < 0 ? 'var(--pink)' : 'var(--green)'}">${over > 0 ? 'Přesčasy ' + fmtH(over) + ' h' : over < 0 ? 'Chybí ' + fmtH(-over) + ' h' : 'Přesčasy 0 h'}</span></div>
@@ -1987,10 +1991,10 @@ function renderMoreTail() {
     <div class="list">
       <button class="li" data-act="enableNotif"><span class="grow">Oznámení a odznak na ikoně<div class="sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Zapnuto – klepni pro obnovení na tomto zařízení' : 'Klepni pro zapnutí notifikací') : 'Funguje po instalaci na plochu'}</div></span><span class="muted">›</span></button>
       <button class="li" data-act="themePick"><span class="grow">Vzhled<div class="sub">${THEME_L[themePref()]}</div></span><span class="muted">›</span></button>
-      ${isAdmin() ? `<button class="li" data-act="pickme_open"><span class="grow">Zobrazit jako<div class="sub">Pohled vybraného vychovatele (jen správce)</div></span><span class="muted">›</span></button>` : ''}
+      ${isAdmin() ? `<button class="li adm" style="border-radius:14px" data-act="pickme_open"><span class="grow">Zobrazit jako<div class="sub">Pohled vybraného vychovatele (jen správce)</div></span><span class="muted">›</span></button>` : ''}
       <button class="li" data-act="authOut"><span class="grow">Odhlásit se<div class="sub">${esc(CLOUD.email)}${isAdmin() ? ' · správce' : ''}</div></span><span class="muted">›</span></button>
     </div>
-    ${isAdmin() ? `<div class="label">Správa</div>
+    ${isAdmin() ? `<div class="admbox"><span class="admtag">Jen správce</span><div class="label" style="margin-top:0">Správa</div>
     <div class="list">
       <button class="li" data-act="import"><span class="grow">Importovat rozpis z Excelu<div class="sub">Soubor .xlsx z kanceláře, list po listu</div></span><span class="muted">›</span></button>
       <button class="li" data-act="people"><span class="grow">Lidé a byty<div class="sub">${S.staff.length} vychovatelů · přiřazení k bytům, fond</div></span><span class="muted">›</span></button>
@@ -1998,7 +2002,7 @@ function renderMoreTail() {
       <button class="li" data-act="importJson"><span class="grow">Obnovit ze zálohy</span><span class="muted">›</span></button>
       <button class="li" data-act="testDate"><span class="grow">Testovací dnešek<div class="sub">${TEST_DATE ? 'Zapnuto: ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : 'Vypnuto – skutečné datum'}</div></span><span class="muted">›</span></button>
       <button class="li" data-act="seedEvents"><span class="grow">Nahrát ukázkové akce<div class="sub">Zubař, doktor, logopedie… do listopadu</div></span><span class="muted">›</span></button>
-    </div>` : ''}
+    </div></div>` : ''}
     <div class="label">Novinky</div>
     <details class="card cl"><summary>Verze ${VERSION} – co je nového</summary>${CHANGELOG.map(c => `<h4>Verze ${c.v} · ${c.date}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</details>
     <div class="ver">Služby DD Boskovice · verze ${VERSION}${TEST_DATE ? ' · TEST dnešek ' + TEST_DATE.split('-').reverse().map(Number).join('. ') : ''}</div>`;
@@ -2780,7 +2784,7 @@ function openDay(pid, d) {
     canSwap ? `<button class="btn" data-act="newSwap" data-date="${dk}"><span>⇄</span>Výměna</button>` : '',
     `<button class="btn primary" data-act="newEvent" data-date="${dk}" data-byt="${bb || 1}"><span>＋</span>Akce</button>`,
     mevOwner() && !CLOUD.testView ? `<button class="btn" data-act="mevNew" data-date="${dk}"><span>＋</span>Moje událost</button>` : (CLOUD.testView ? `<button class="btn" data-act="mevNew" data-date="${dk}"><span>＋</span>Moje událost</button>` : ''),
-    isAdmin() ? `<button class="btn" data-act="editShift" data-id="${pid}" data-d="${d}"><span>✎</span>Upravit</button>` : ''
+    isAdmin() ? `<button class="btn adm" data-act="editShift" data-id="${pid}" data-d="${d}"><span>✎</span>Upravit</button>` : ''
   ].filter(Boolean);
   openSheet(`${hero}${tiles}${tl}<div class="ddock" style="grid-template-columns:repeat(${dock.length},1fr)">${dock.join('')}</div>`);
 }
@@ -3711,10 +3715,10 @@ document.addEventListener('click', ev => {
         ${S.me ? `<button class="fabopt" data-act="volOpen"><span class="evic" style="background:var(--blue)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span><span class="grow"><b>Volno na ${MONTHS[volTarget().m]}</b><span class="sub">Požadavky do ${fmtDl(volTarget().y, volTarget().m)} – podle nich vznikne rozpis</span></span></button>` : ''}
         ${S.me ? `<button class="fabopt" data-act="newSwap"><span class="evic" style="background:var(--teal)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-3 3 3 3M4 7h13M17 20l3-3-3-3M20 17H7"/></svg></span><span class="grow"><b>Výměna směny</b><span class="sub">Žádost kolegovi s popisem výměny</span></span></button>` : ''}
         ${CH.me && !chAs() ? `<button class="fabopt" data-act="chNew"><span class="evic" style="background:var(--violet)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span><span class="grow"><b>Zpráva v chatu</b><span class="sub">Soukromá zpráva kolegovi nebo správci</span></span></button>` : ''}
-        ${isAdmin() ? `<button class="fabopt" data-act="importAkce"><span class="evic" style="background:#FF8A7A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span><span class="grow"><b>Akce z Lékařské péče</b><span class="sub">Jen správce · vyber soubor akce-lekarska-pece.json</span></span></button>` : ''}
-        ${isAdmin() ? `<button class="fabopt" data-act="planOpen"><span class="evic" style="background:var(--violet)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span><span class="grow"><b>Návrh rozpisu</b><span class="sub">Jen správce · z požadavků na volno</span></span></button>` : ''}
-        ${isAdmin() ? `<button class="fabopt" data-act="volImport"><span class="evic" style="background:var(--blue)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12l1.5 5L12 13l1.5 4L15 12"/></svg></span><span class="grow"><b>Požadavky z Wordu</b><span class="sub">Jen správce · tabulka volna a dovolených (.docx)</span></span></button>` : ''}
-        ${isAdmin() ? `<button class="fabopt" data-act="import"><span class="evic" style="background:var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="grow"><b>Rozpis z Excelu</b><span class="sub">Jen správce</span></span></button>` : ''}
+        ${isAdmin() ? `<button class="fabopt adm" data-act="importAkce"><span class="evic" style="background:#FF8A7A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span><span class="grow"><b>Akce z Lékařské péče</b><span class="sub">Jen správce · vyber soubor akce-lekarska-pece.json</span></span></button>` : ''}
+        ${isAdmin() ? `<button class="fabopt adm" data-act="planOpen"><span class="evic" style="background:var(--violet)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span><span class="grow"><b>Návrh rozpisu</b><span class="sub">Jen správce · z požadavků na volno</span></span></button>` : ''}
+        ${isAdmin() ? `<button class="fabopt adm" data-act="volImport"><span class="evic" style="background:var(--blue)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12l1.5 5L12 13l1.5 4L15 12"/></svg></span><span class="grow"><b>Požadavky z Wordu</b><span class="sub">Jen správce · tabulka volna a dovolených (.docx)</span></span></button>` : ''}
+        ${isAdmin() ? `<button class="fabopt adm" data-act="import"><span class="evic" style="background:var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="grow"><b>Rozpis z Excelu</b><span class="sub">Jen správce</span></span></button>` : ''}
       </div>`);
       break;
     }
